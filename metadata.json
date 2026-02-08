@@ -1,0 +1,8 @@
+{
+  "name": "리블럼(Rebloom) 프로젝트 에너지 금융 플랫폼",
+  "description": "13년의 신뢰와 PFTI-12G 혁신 기술을 바탕으로 한 에너지 금융 및 자산 가치 혁신 플랫폼 리블럼의 사업 구조도 및 투자 제안 웹사이트입니다.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
