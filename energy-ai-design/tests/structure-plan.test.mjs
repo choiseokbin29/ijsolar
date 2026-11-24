@@ -21,3 +21,8 @@ assert.equal(denseTwo.panels.length,238);assert.equal(shadowTwo.panels.length,13
 assert.equal(denseTwo.structure.cfg.reserveShadow,false);assert.match(denseTwo.structure.warning,/확보하지 않은/);
 const denseRotated=structurePlan(rotated,opts,{tiers:2,panelTilt:20});assert.equal(denseRotated.panels.length,denseTwo.panels.length);
 console.log('PASS dense packing: 238 panels, first setback 0.5m, split gap 0.02m, leftover rows retained, axes/reversal/rotation and optional shadow clearance');
+// Regression: real VWorld quadrilateral at the tested building is slightly skewed.
+// Bounding-box+0.5m anchoring failed; actual inset half-planes must remain usable.
+const apiSkew={points:[[998446.8379751195,1900753.299911588],[998493.3636449636,1900755.4041389632],[998494.2155916444,1900736.569112398],[998447.6899218856,1900734.4648840681]]};
+for(const tiers of [1,2,3]){const d=structurePlan(apiSkew,opts,{tiers,panelTilt:20});assert.equal(d.panels.length,238);const a=apiSkew.points[0],b=apiSkew.points[1],t=Math.atan2(b[1]-a[1],b[0]-a[0]),local=apiSkew.points.map(([x,y])=>[(x-a[0])*Math.cos(t)+(y-a[1])*Math.sin(t),-(x-a[0])*Math.sin(t)+(y-a[1])*Math.cos(t)]);for(const block of d.structure.blocks)assert(fits([[...local,local[0]]],block.rect,.5));const start=d.structure.blocks[0].rect[1];assert(start-Math.min(...local.map(p=>p[1]))<.501);}
+console.log('PASS actual skewed API outline: 238 panels in 1/2/3 tiers with real 0.5m edge clearance');

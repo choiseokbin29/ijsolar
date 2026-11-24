@@ -4,6 +4,21 @@ const dot=(p,q)=>p[0]*q[0]+p[1]*q[1];
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 export function hull(points){const p=points.map(p=>p.slice()).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(p.length<3)return p;const build=a=>{const r=[];for(const q of a){while(r.length>1&&cross(r.at(-2),r.at(-1),q)<=1e-9)r.pop();r.push(q)}return r};return [...build(p).slice(0,-1),...build(p.reverse()).slice(0,-1)];}
 export function polygonsOverlap(a,b){for(const r of [a,b])for(let i=0;i<r.length;i++){const p=r[i],q=r[(i+1)%r.length],axis=[q[1]-p[1],p[0]-q[0]],aa=a.map(v=>dot(v,axis)),bb=b.map(v=>dot(v,axis));if(Math.max(...aa)<=Math.min(...bb)+1e-7||Math.max(...bb)<=Math.min(...aa)+1e-7)return false}return true;}
+// Feasible lower-left origins of a whole packed rectangle, inset from each
+// actual edge. This handles slightly skewed API quadrilaterals without
+// retreating every tier or rejecting an otherwise usable building.
+function frontAnchor(poly,width,depth,setback){
+ const area=poly.reduce((n,p,i)=>{const q=poly[(i+1)%poly.length];return n+p[0]*q[1]-p[1]*q[0]},0),sign=Math.sign(area),xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs)+setback,right=Math.max(...xs)-setback-width,bottom=Math.min(...ys)+setback,top=Math.max(...ys)-setback-depth;
+ if(right<left-1e-7||top<bottom-1e-7)return null;
+ let feasible=[[left,bottom],[right,bottom],[right,top],[left,top]];
+ for(let i=0;i<poly.length;i++){
+  const p=poly[i],q=poly[(i+1)%poly.length],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);if(l<1e-9)continue;
+  const a=-sign*dy/l,b=sign*dx/l,c=a*p[0]+b*p[1]+setback-Math.min(0,a*width)-Math.min(0,b*depth);
+  const next=[];for(let j=0;j<feasible.length;j++){const u=feasible[j],v=feasible[(j+1)%feasible.length],du=a*u[0]+b*u[1]-c,dv=a*v[0]+b*v[1]-c,insideU=du>=-1e-9,insideV=dv>=-1e-9;if(insideU)next.push(u);if(insideU!==insideV){const t=du/(du-dv);next.push([u[0]+t*(v[0]-u[0]),u[1]+t*(v[1]-u[1])]);}}
+  feasible=next;if(!feasible.length)return null;
+ }
+ return feasible.sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0]||null;
+}
 function finite(name,value,min,max){const n=Number(value);if(!Number.isFinite(n)||n<min||n>max)throw Error(`${name}: ${min}~${max} 범위로 입력하세요.`);return n;}
 export const defaultStructure={enabled:true,reserveShadow:false,tiers:2,axis:'depth',reverse:false,panelTilt:15,roofTilt:0,frontHeight:.5,postSpacing:2.8,baseSpacing:3,railSpacing:1.2,minAisle:.1,opacity:.28,mode:'new',baseDepth:.075,railDepth:.075,baseSection:'C-100 × 50 × 20 × 2.3T',railSection:'C-75 × 45 × 15 × 2.3T',postSection:'각관 100 × 100 × 3.2T'};
 export function structurePlan(roof,options,settings={}){
@@ -23,7 +38,7 @@ export function structurePlan(roof,options,settings={}){
  if(cols<1||maxRows<1)throw Error('지정한 단 수와 이격거리 안에 패널 한 열이 들어가지 않습니다. 단 수 또는 조건을 조정하세요.');
  if(cols*maxTotalRows>4000)throw Error('작업본은 패널 4,000장 이하로 계산합니다.');
  const ring=[...local,local[0]];let chosen;
- const make=(rowCounts,packed=false)=>{const step=span/tiers,totalWidth=cols*width+(cols-1)*gap,startU=packed?loU:(loU+hiU-totalWidth)/2,blocks=[];let nextV=loV;for(let i=0;i<tiers;i++){
+ const make=(rowCounts,packed=false)=>{const step=span/tiers,totalWidth=cols*width+(cols-1)*gap,packedRows=Array.isArray(rowCounts)?rowCounts.reduce((a,b)=>a+b,0):rowCounts*tiers,anchor=packed?frontAnchor(local,totalWidth,packedRows*ph+(packedRows-1)*gap,setback):null;if(packed&&!anchor)return null;const startU=packed?anchor[0]:(loU+hiU-totalWidth)/2,blocks=[];let nextV=packed?anchor[1]:loV;for(let i=0;i<tiers;i++){
    const rows=Array.isArray(rowCounts)?rowCounts[i]:rowCounts,depth=rows*ph+(rows-1)*gap,startV=packed?nextV:loV+i*step+(step-depth)/2;nextV=startV+depth+gap;const rect=[startU,startV,totalWidth,depth];if(!fits([ring],rect,0))return null;
    // Setback checked against the original polygon, not only its bounding box.
    if(!fits([ [...r.map(to),to(r[0])] ],rect,setback))return null;
