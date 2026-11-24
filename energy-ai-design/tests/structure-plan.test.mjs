@@ -26,3 +26,13 @@ console.log('PASS dense packing: 238 panels, first setback 0.5m, split gap 0.02m
 const apiSkew={points:[[998446.8379751195,1900753.299911588],[998493.3636449636,1900755.4041389632],[998494.2155916444,1900736.569112398],[998447.6899218856,1900734.4648840681]]};
 for(const tiers of [1,2,3]){const d=structurePlan(apiSkew,opts,{tiers,panelTilt:20});assert.equal(d.panels.length,238);const a=apiSkew.points[0],b=apiSkew.points[1],t=Math.atan2(b[1]-a[1],b[0]-a[0]),local=apiSkew.points.map(([x,y])=>[(x-a[0])*Math.cos(t)+(y-a[1])*Math.sin(t),-(x-a[0])*Math.sin(t)+(y-a[1])*Math.cos(t)]);for(const block of d.structure.blocks)assert(fits([[...local,local[0]]],block.rect,.5));const start=d.structure.blocks[0].rect[1];assert(start-Math.min(...local.map(p=>p[1]))<.501);}
 console.log('PASS actual skewed API outline: 238 panels in 1/2/3 tiers with real 0.5m edge clearance');
+// The drawing uses the same true edge offset as the layout, not a bounding box.
+assert.equal(denseTwo.structure.setback,.5);
+assert(denseTwo.structure.inset.length>=4);
+const insetXs=denseTwo.structure.inset.map(p=>p[0]),insetYs=denseTwo.structure.inset.map(p=>p[1]);
+assert(Math.abs(Math.min(...insetXs)-.5)<1e-7&&Math.abs(Math.max(...insetXs)-46.07)<1e-7);
+assert(Math.abs(Math.min(...insetYs)-.5)<1e-7&&Math.abs(Math.max(...insetYs)-18.35)<1e-7);
+const skewInset=structurePlan(apiSkew,opts,{tiers:2,panelTilt:20}).structure;
+const signedArea=skewInset.roof.reduce((n,p,i)=>{const q=skewInset.roof[(i+1)%skewInset.roof.length];return n+p[0]*q[1]-p[1]*q[0]},0);
+for(const p of skewInset.inset)for(let i=0;i<skewInset.roof.length;i++){const a=skewInset.roof[i],b=skewInset.roof[(i+1)%skewInset.roof.length],d=Math.sign(signedArea)*((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/Math.hypot(b[0]-a[0],b[1]-a[1]);assert(d>=.5-1e-7);}
+console.log('PASS displayed inset: true 0.5m clearance for rectangular and skewed roof boundaries');

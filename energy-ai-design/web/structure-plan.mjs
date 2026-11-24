@@ -7,7 +7,7 @@ export function polygonsOverlap(a,b){for(const r of [a,b])for(let i=0;i<r.length
 // Feasible lower-left origins of a whole packed rectangle, inset from each
 // actual edge. This handles slightly skewed API quadrilaterals without
 // retreating every tier or rejecting an otherwise usable building.
-function frontAnchor(poly,width,depth,setback){
+function frontAnchor(poly,width,depth,setback,all=false){
  const area=poly.reduce((n,p,i)=>{const q=poly[(i+1)%poly.length];return n+p[0]*q[1]-p[1]*q[0]},0),sign=Math.sign(area),xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs)+setback,right=Math.max(...xs)-setback-width,bottom=Math.min(...ys)+setback,top=Math.max(...ys)-setback-depth;
  if(right<left-1e-7||top<bottom-1e-7)return null;
  let feasible=[[left,bottom],[right,bottom],[right,top],[left,top]];
@@ -17,7 +17,7 @@ function frontAnchor(poly,width,depth,setback){
   const next=[];for(let j=0;j<feasible.length;j++){const u=feasible[j],v=feasible[(j+1)%feasible.length],du=a*u[0]+b*u[1]-c,dv=a*v[0]+b*v[1]-c,insideU=du>=-1e-9,insideV=dv>=-1e-9;if(insideU)next.push(u);if(insideU!==insideV){const t=du/(du-dv);next.push([u[0]+t*(v[0]-u[0]),u[1]+t*(v[1]-u[1])]);}}
   feasible=next;if(!feasible.length)return null;
  }
- return feasible.sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0]||null;
+ return all?feasible:feasible.sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0]||null;
 }
 function finite(name,value,min,max){const n=Number(value);if(!Number.isFinite(n)||n<min||n>max)throw Error(`${name}: ${min}~${max} 범위로 입력하세요.`);return n;}
 export const defaultStructure={enabled:true,reserveShadow:false,tiers:2,axis:'depth',reverse:false,panelTilt:15,roofTilt:0,frontHeight:.5,postSpacing:2.8,baseSpacing:3,railSpacing:1.2,minAisle:.1,opacity:.28,mode:'new',baseDepth:.075,railDepth:.075,baseSection:'C-100 × 50 × 20 × 2.3T',railSection:'C-75 × 45 × 15 × 2.3T',postSection:'각관 100 × 100 × 3.2T'};
@@ -63,5 +63,5 @@ export function structurePlan(roof,options,settings={}){
  for(const v of cs)members.push({kind:'rail',tier:b.index,a:[x,v,b.z(x,v)-railDepth/2],b:[x+w,v,b.z(x+w,v)-railDepth/2],section:cfg.railSection});
  }
  const panelArea=panels.length*width*length,footArea=chosen.reduce((s,b)=>s+b.rect[2]*b.rect[3],0);
- return {panels,kw:panels.length*watts/1000,watts,mode:'roof',buildings:[],regions:chosen.map(b=>b.corners.map(world)),ridges:[],insets:[],opacity:Math.max(.08,Math.min(.6,Number(cfg.opacity)||.28)),faceSummary:chosen.map(b=>({name:`${b.index+1}단`,tilt:angle,count:b.panels.length,kw:b.panels.length*watts/1000})),measurements:[],structure:{cfg:{...cfg,panelTilt:angle},blocks:chosen.map(({z,...b})=>({...b,shadowWorld:b.shadow.map(world)})),posts,members,roof:local.map(([x,y])=>[x,y,baseZ([x,y])]),sunAltitude:30,north,postCount:posts.length,panelArea,footArea,totalBaseLength:members.filter(m=>m.kind==='base').reduce((s,m)=>s+Math.hypot(...m.a.map((v,i)=>v-m.b[i])),0),totalRailLength:members.filter(m=>m.kind==='rail').reduce((s,m)=>s+Math.hypot(...m.a.map((v,i)=>v-m.b[i])),0),warning:cfg.reserveShadow?'30° 남중·정남 태양, 도면 북쪽 기준. 그림자를 지붕면에 투영해 간격을 확보한 보수적 배치입니다. 오전·오후 음영, 주변 장애물, 구조 안전은 별도 검토합니다.':'최대 채움: 외곽 이격은 한 번만 적용하고 앞쪽부터 배치합니다. 단 사이는 패널 간격만 적용합니다. 보라색 30° 그림자는 참고 표시이며 단 사이 음영 간격은 확보하지 않은 배치입니다.'}};
+ return {panels,kw:panels.length*watts/1000,watts,mode:'roof',buildings:[],regions:chosen.map(b=>b.corners.map(world)),ridges:[],insets:[],opacity:Math.max(.08,Math.min(.6,Number(cfg.opacity)||.28)),faceSummary:chosen.map(b=>({name:`${b.index+1}단`,tilt:angle,count:b.panels.length,kw:b.panels.length*watts/1000})),measurements:[],structure:{cfg:{...cfg,panelTilt:angle},blocks:chosen.map(({z,...b})=>({...b,shadowWorld:b.shadow.map(world)})),posts,members,roof:local.map(([x,y])=>[x,y,baseZ([x,y])]),inset:(frontAnchor(local,0,0,setback,true)||[]).map(([x,y])=>[x,y,baseZ([x,y])]),setback,sunAltitude:30,north,postCount:posts.length,panelArea,footArea,totalBaseLength:members.filter(m=>m.kind==='base').reduce((s,m)=>s+Math.hypot(...m.a.map((v,i)=>v-m.b[i])),0),totalRailLength:members.filter(m=>m.kind==='rail').reduce((s,m)=>s+Math.hypot(...m.a.map((v,i)=>v-m.b[i])),0),warning:cfg.reserveShadow?'30° 남중·정남 태양, 도면 북쪽 기준. 그림자를 지붕면에 투영해 간격을 확보한 보수적 배치입니다. 오전·오후 음영, 주변 장애물, 구조 안전은 별도 검토합니다.':'최대 채움: 외곽 이격은 한 번만 적용하고 앞쪽부터 배치합니다. 단 사이는 패널 간격만 적용합니다. 보라색 30° 그림자는 참고 표시이며 단 사이 음영 간격은 확보하지 않은 배치입니다.'}};
 }
