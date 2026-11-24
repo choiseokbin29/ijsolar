@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+import {facetLayout} from '../web/roof-precision.mjs';
+const source=fs.readFileSync('web/pv-design.mjs','utf8');
+assert(source.includes("get('photoEdit'),get('applyLayout'),get('applyAngle')"));
+const elements=new Map();const get=id=>{if(!elements.has(id))elements.set(id,{value:id==='pvTilt'?'0':id==='pvAngle'?'0':id==='pvMode'?'roof':'',setAttribute(){},scrollIntoView(){}});return elements.get(id)};
+const face={points:[[0,0],[20,0],[20,8],[0,8]],type:'flat',tiltA:0,confirmed:true};
+const context=vm.createContext({get,data:{},roofs:[face],angleReady:false,placementReady:false,angleControls:{hidden:true},layout:{panels:[]},save(){},editor(){},notice(message){context.message=message},redraw(){context.layout=facetLayout({points:face.points,tilt:face.tiltA,name:'test'},{width:1.303,length:2.384,watts:730,gap:.02,setback:.5,angle:Number(get('pvAngle').value)});if(!context.placementReady)context.layout.panels=[]}});
+vm.runInContext(source.slice(source.indexOf('function applyLayoutAngles()'),source.indexOf("for(const id of ['pvWidth'")),context);
+get('applyLayout').onclick();assert.equal(context.placementReady,true);assert(context.layout.panels.length>0);const initial=JSON.stringify(context.layout.panels);
+get('pvTilt').value='35';get('applyAngle').onclick();assert.equal(context.placementReady,true);assert(context.layout.panels.length>0);assert.notEqual(JSON.stringify(context.layout.panels),initial);assert.equal(face.tiltA,35);assert.equal(context.angleControls.hidden,false);
+const before=JSON.stringify(context.layout.panels);get('pvAngle').value='30';context.applyLayoutAngles();assert.notEqual(JSON.stringify(context.layout.panels),before);
+get('pvTilt').value='90';assert.equal(context.applyLayoutAngles(),false);assert.equal(face.tiltA,35);
+context.roofs=[{...face,confirmed:false}];context.placementReady=false;get('applyLayout').onclick();assert.equal(context.placementReady,false);
+console.log('PASS placement first; tilt and rotation recalculate visible panels; invalid angles and unconfirmed roofs guarded');

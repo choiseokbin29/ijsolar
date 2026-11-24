@@ -1,0 +1,2 @@
+// Visibility only: never change geometry or the panel layout.
+export function visibleBoundaryLayers(layout,{land=true,building=true}={}){return {land,regions:(layout.mode==='roof'?building:land)?layout.regions||[]:[],draft:building?layout.draft||[]:[],candidates:building?layout.candidates||[]:[],ridges:building?layout.ridges||[]:[],controlPoints:building&&layout.mode==='roof'?layout.controlPoints||[]:[],panels:layout.panels||[]};}

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {apiBuildingRoof,apiBuildingDimensions} from '../web/api-building.mjs';
+import {facetLayout} from '../web/roof-precision.mjs';
+import {contains} from '../web/grid.mjs';
+const angle=.22,c=Math.cos(angle),s=Math.sin(angle),transform=([x,y])=>[1000000+x*c-y*s,2000000+x*s+y*c];
+const points=[[0,0],[0,12],[40,12],[40,0],[0,0]].map(transform),original=JSON.stringify(points);
+const roof=apiBuildingRoof({geometry:{type:'Polygon',coordinates:[points]}},20),dim=apiBuildingDimensions(roof);
+assert.equal(roof.confirmed,true);assert(Math.abs(dim.width-40)<1e-8);assert(Math.abs(dim.depth-12)<1e-8);assert(Math.abs(dim.slopeDepth-12/Math.cos(20*Math.PI/180))<1e-8);
+const result=facetLayout({points:roof.points,tilt:roof.tiltA,name:'API 건물'},{width:1.303,length:2.384,watts:730,gap:.02,setback:.5,angle:0});
+assert(result.panels.length>0);for(const panel of result.panels)for(const [x,y]of panel.points)assert(contains([points],x,y));assert.equal(JSON.stringify(points),original);
+console.log('PASS rotated API outline: 40m × 12m, slope correction, panel containment and unchanged source');

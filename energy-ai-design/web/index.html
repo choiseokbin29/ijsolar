@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>에너지설계 · 태양광 배치도</title>
+<meta name="theme-color" content="#102e28">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icon-192.png?v=energyai1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f1;color:#16352e;font:16px system-ui,sans-serif}main{max-width:900px;margin:auto;padding:28px 16px}section{background:white;border:1px solid #cbdad5;border-radius:14px;padding:18px;margin-block:16px}h1{margin:0}label{display:block;font-weight:650;margin-bottom:8px}.controls{display:flex;gap:8px;flex-wrap:wrap}input,button{padding:10px 12px;border-radius:8px;border:1px solid #8ba79d;font:inherit;max-width:100%}input[type=search]{flex:1;min-width:190px}button{background:#145c4a;color:white;cursor:pointer}button,input[type=search]{min-height:46px}button:disabled{opacity:.55}svg{display:block;width:100%;height:300px;background:#f1f7f4;border-radius:8px}small{color:#425e54}table{border-collapse:collapse;width:100%}td,th{padding:7px;text-align:left;border-bottom:1px solid #d9e4df}#status{min-height:1.4em}#file{margin-block:12px}[hidden]{display:none}
+svg{touch-action:manipulation}textarea{width:100%;min-height:90px;font:inherit}summary{cursor:pointer;margin-block:12px}.work{display:flex;gap:8px;flex-wrap:wrap;margin-block:12px}.table-wrap{overflow:auto}.mark{paint-order:stroke;stroke:white;stroke-width:.35px}.point-button{background:white;color:#145c4a;padding:5px 8px}#map:focus{outline:2px solid #145c4a}
+#coordinateTable > summary{background:#fff0ef;color:#a01b1b;border:1px solid #e3aaa6;border-radius:.45rem;padding:.55rem .7rem;font-weight:700}
+#coordinateTable th:nth-child(2),#coordinateTable th:nth-child(3),#coords td:nth-child(2),#coords td:nth-child(3){color:#a01b1b;font-weight:700}
+#reportChoices label{display:flex;align-items:center;gap:.6rem;min-height:38px;margin:0}
+#reportChoices input{width:18px;height:18px;accent-color:#145c4a}
+#report section{padding:0;border:0}#report h3{margin-bottom:.5rem}
+#boundaryTools label{display:flex;align-items:center;gap:.45rem;font-size:.92rem}
+#boundaryReadout{color:#a01b1b;font-weight:650;overflow-wrap:anywhere}
+.boundary-label{fill:#932323;stroke:white;stroke-width:2.5px;vector-effect:non-scaling-stroke;paint-order:stroke;pointer-events:none}
+main{padding-bottom:100px}#makeReport{scroll-margin-bottom:100px}.table-wrap td,.table-wrap th{white-space:nowrap}
+#parcelHistory label{display:flex;align-items:center;gap:.55rem;padding:.35rem 0}#parcelHistory p{margin-block:.5rem}#consultation textarea{min-height:65px}
+#baseMapViewport{position:relative;height:clamp(310px,61vh,520px);overflow:hidden;border:1px solid #cddbd6;border-radius:10px;background:#edf3f1;touch-action:none;cursor:grab}
+#baseMapViewport:active{cursor:grabbing}
+#baseMapViewport img{position:absolute;width:256px;height:256px;max-width:none;pointer-events:none}
+#baseMapViewport svg{position:absolute;inset:0;width:100%;height:100%;background:transparent;pointer-events:none}
+#baseMapViewport svg[hidden]{display:none}
+#baseMapViewport small{position:absolute;right:4px;bottom:4px;background:#fff;padding:2px 5px}
+#parcelBaseMap>summary{background:#145c4a;color:#fff;font-size:1.06rem;font-weight:700;padding:12px 14px;border-radius:9px}
+#baseMapControls{align-items:center;gap:8px 12px}#baseMapControls label{margin:0;min-height:42px;display:flex;align-items:center;gap:6px}
+#baseMapControls input[type=checkbox]{width:18px;height:18px;accent-color:#145c4a}
+#baseMapControls select{font:inherit;padding:5px}
+#baseMapControls button{min-width:44px}
+#baseMapGpsStatus{font-size:1.08rem;line-height:1.65;white-space:pre-line;background:#eef5f2;padding:14px;border-radius:10px;font-variant-numeric:tabular-nums}#baseMapStatus:empty{display:none}
+.gps-accuracy{color:#b91c1c;background:#fff1f2;border:1px solid #fecdd3;border-radius:6px;padding:2px 7px;font-size:1.25em;font-weight:800;display:inline-block}
+.brand{display:flex;align-items:center;gap:12px}.brand img{width:52px;height:52px;border-radius:12px}.brand small{display:block}
+/* Compact field workspace; keep native zoom and readable input text. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{line-height:1.5}
+main{padding:18px 16px 80px}
+.brand{gap:10px;margin-bottom:16px}
+.brand img{width:40px;height:40px;border-radius:10px}
+.brand h1{font-size:1.5rem;line-height:1.2;letter-spacing:-.04em}
+.brand small{font-size:.8125rem;margin-top:3px}
+section{padding:16px;border-radius:12px;margin-block:12px}
+h2{font-size:1.2rem;line-height:1.35;margin:0 0 12px}
+h3{font-size:1.0625rem}
+label{font-size:.875rem;margin-bottom:6px}
+button{font-size:.875rem;font-weight:600;min-height:44px;padding:9px 12px}
+input[type=search]{font-size:1rem;min-height:44px}
+#search .controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+#search input[type=search]{min-width:0;width:100%;border-color:#b2c8bf;background:#fafcfb}
+#search input:focus{outline:2px solid #398b70;outline-offset:1px}
+#clearLookup{background:#fff;color:#52675f;border-color:#cbdad5}
+#status{font-size:.875rem;color:#52675f;margin:10px 0 0;min-height:0}
+#extras>summary{font-size:.875rem;color:#52675f;margin:12px 0 0}
+#extras[open]>summary{margin-bottom:12px}
+.work{gap:6px;margin-block:10px;align-items:center}
+#baseMapControls{gap:6px}
+#baseMapControls label{font-size:.875rem;min-height:36px}
+#baseMapControls select{max-width:100%;min-height:44px;border:1px solid #b2c8bf;border-radius:7px;background:#fff;font-size:.875rem}
+#parcelBaseMap>summary{font-size:1rem;padding:10px 12px}
+#baseMapGpsStatus{font-size:.875rem;line-height:1.6;padding:10px;margin-block:10px}
+.gps-accuracy{font-size:1em;padding:0 4px;background:transparent;border:0}
+@media(max-width:600px){
+ main{padding:14px 12px 72px}
+ section{padding:14px;margin-block:10px}
+ .brand{margin-bottom:14px}
+ #search .controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #search input[type=search]{grid-column:1/-1}
+ #search button{width:100%;padding-inline:8px}
+ #search #clearLookup{grid-column:1/-1;min-height:36px;padding:6px 10px;background:transparent;border:0;justify-self:end;width:auto;color:#52675f}
+ #baseMapViewport{height:clamp(300px,56vh,470px)}
+}
+@media(min-width:601px) and (max-width:780px){
+ #search .controls{grid-template-columns:minmax(0,1fr) auto auto}
+ #search #clearLookup{grid-column:3;min-height:36px}
+}
+
+/* Keep mobile controls and drawing panels within the viewport. */
+html,body{width:100%;max-width:100%;margin:0}
+main,section,fieldset,.work,.controls,.table-wrap{min-width:0;max-width:100%}
+fieldset{min-inline-size:0;margin-inline:0}
+legend{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.work>*,.controls>*{min-width:0}
+select,input,textarea{max-width:100%;font-size:16px}
+svg,img,iframe{max-width:100%}
+p,#meta,pre{overflow-wrap:anywhere}
+#workspaceTabs{display:flex;gap:8px;margin:12px 0}
+#workspaceTabs button{flex:1}
+#workspaceTabs button[aria-pressed="false"]{background:white;color:#145c4a}
+body:not(.proposal-mode) #solarProposal{display:none}
+body.proposal-mode main>section:not(#solarProposal):not(#lookupPanel):not(#parcelHistory){display:none!important}
+@media(max-width:600px){.work{align-items:stretch}.work>label{flex:1 1 140px}.work>button{flex:1 1 140px}#gridSettings input[type=number]{width:100%}}
+
+/* Map takes priority; controls never grow into full-width cards. */
+#result{padding:10px}
+#result>h2{margin-bottom:8px}
+#gridSettings{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#gridSettings label{margin:0;flex:0 0 auto;font-size:14px}
+#gridSettings select{min-height:36px;padding:4px 8px;min-width:0;flex:1;border:1px solid #b2c8bf;border-radius:6px}
+.source-info{font-size:14px}.source-info summary{margin:4px 0}
+#parcelBaseMap>summary{padding:4px 0;margin:0 0 6px;font-size:15px}
+.map-stage{position:relative}
+#baseMapViewport{height:clamp(360px,68dvh,680px);border-radius:8px}
+#baseMapControls{position:absolute;top:8px;left:8px;right:8px;z-index:4;display:flex;align-items:center;gap:4px;flex-wrap:nowrap;padding:4px;border-radius:8px;background:rgba(255,255,255,.95);box-shadow:0 2px 8px #0002}
+#baseMapControls>button,#baseMapControls>select,#mapOptions>summary{flex:0 0 auto;width:auto;min-width:0;min-height:40px;height:40px;padding:4px 8px;margin:0;font-size:14px;border-radius:5px;white-space:nowrap}
+#baseMapControls>select{width:64px;padding:3px}
+#baseMapZoomIn,#baseMapZoomOut{width:36px!important;font-size:20px!important}
+#baseMapLocate{max-width:72px;overflow:hidden;text-overflow:ellipsis}
+#mapOptions{margin-left:auto}#mapOptions>summary{display:flex;align-items:center;cursor:pointer;color:#145c4a}
+#mapOptions .map-options-content{position:absolute;right:0;top:54px;width:240px;padding:12px;background:#fff;border:1px solid #cbdad5;border-radius:8px;box-shadow:0 4px 16px #0002}
+#mapOptions label{display:flex;align-items:center;gap:6px;margin:4px 0 10px;min-height:32px;font-size:14px}
+#baseMapControls #baseMapPrecision{min-height:36px;padding:6px 10px;width:auto;font-size:14px}
+#baseMapGpsStatus{margin:6px 0;padding:5px 7px;font-size:14px;line-height:1.4;background:none}
+#baseMapPrecisionStatus:empty,#baseMapStatus:empty{display:none}
+#parcelDrawing{margin-top:10px}#gridStatus{font-size:14px;margin:6px 0}
+@media(max-width:380px){#baseMapControls{gap:2px;left:4px;right:4px;padding:3px}#baseMapControls>button,#mapOptions>summary{padding-inline:5px;font-size:13px}#baseMapControls>select{width:57px}#baseMapZoomIn,#baseMapZoomOut{width:30px!important}}
+
+#workspaceTabs button{padding:6px 5px;font-size:14px}
+#workspaceTabs{gap:5px}
+</style>
+<main>
+<header class="brand">
+<img src="/icon-192.png?v=energyai1" width="52" height="52" alt="">
+<div><h1>에너지설계</h1><a href="/module.html" style="color:inherit;font-size:13px">패널·C형강 상세설계</a><small>토지·건물 기반 태양광 설계</small></div>
+</header><nav id="workspaceTabs" aria-label="작업 화면"><button id="showBoundary" type="button" aria-pressed="true">내 땅 설계</button></nav>
+<section id="lookupPanel">
+<form id="search"><label for="query">도로명 또는 지번 주소</label><div class="controls"><input id="query" type="search" required maxlength="120" placeholder="예: 죽화로 324-37 또는 화곡리 923-4"><button type="submit">주소 검색</button><button type="button" id="clearLookup">조회 초기화</button></div></form>
+<p id="addressStatus" role="status" hidden></p>
+
+<p id="status" role="status">도로명주소 또는 지번주소를 입력하세요. 검색 결과에 신주소와 구주소를 함께 표시합니다.</p>
+<details id="extras"><summary>저장한 작업도 또는 가상 예제</summary>
+<label for="file">작업도 JSON 불러오기</label><input id="file" type="file" accept=".json,.geojson,application/json">
+<p>가상 예제 · 임의 좌표</p><div class="work" id="examples"><button type="button" data-lot="631-1">631-1</button><button type="button" data-lot="631-2">631-2</button><button type="button" data-lot="631-3">631-3</button></div>
+</details>
+</section>
+<section id="parcelHistory" hidden aria-labelledby="parcelHistoryTitle">
+<h2 id="parcelHistoryTitle">조회한 필지 목록</h2>
+<div id="parcelSelections"></div>
+<div class="work"><button id="combineParcels" type="button">선택 필지 함께 보기</button></div>
+<p id="parcelHistoryStatus" role="status"></p>
+</section>
+<section id="location" hidden>
+<h2 id="locationHeading">주소 위치</h2>
+<p id="resolvedAddress"></p>
+<p id="locationCoords"></p>
+<iframe id="baseMap" hidden title="검색한 지번 위치 지도" style="width:100%;height:290px;border:1px solid #cbdad5;border-radius:8px"></iframe>
+<p class="no-print"><a id="mapLink" target="_blank" rel="noopener noreferrer">지도에서 위치 확인</a></p>
+</section>
+<section id="result" hidden>
+<h2>필지 경계 지도</h2>
+<div id="gridSettings" class="no-print">
+<label for="panelPreset">패널 규격</label>
+<select id="panelPreset"><option value="1,2.04">1.000 × 2.040m</option><option value="1.303,2.384" selected>1.303 × 2.384m</option><option value="2.384,1.303">2.384 × 1.303m · 가로 배치</option><option value="2.04,1">2.040 × 1.000m · 가로 배치</option></select>
+<p id="gridSettingsStatus" role="status" hidden></p>
+</div><p id="testWarning" hidden><strong>테스트 전용 · 임의 좌표 · 제출 금지</strong></p><details class="source-info"><summary>조회 정보</summary><p id="meta"></p></details>
+<details id="parcelBaseMap" open hidden>
+<summary>필지 지도</summary>
+<div class="map-stage">
+<div id="baseMapViewport"><div class="background-tiles"></div><svg role="img" aria-label="배경지도에 표시한 필지 경계"></svg><svg class="gps-overlay" aria-hidden="true"></svg><small>지도·영상 © 브이월드</small></div>
+<div id="baseMapControls" class="no-print">
+<select id="baseMapType" aria-label="지도 종류"><option value="Base">일반</option><option value="Satellite" selected>항공</option></select>
+<button id="baseMapZoomIn" type="button" aria-label="지도 확대">+</button>
+<button id="baseMapZoomOut" type="button" aria-label="지도 축소">−</button>
+<button id="baseMapFit" type="button" aria-label="전체 필지 맞춤">맞춤</button>
+<button id="baseMapLocate" type="button" aria-pressed="false" aria-label="내 위치 켜기">내 위치</button>
+<details id="mapOptions"><summary aria-label="지도 추가 설정">설정</summary><div class="map-options-content">
+<label><input type="checkbox" id="baseMapOutlines" checked>필지 경계</label>
+<label><input type="checkbox" id="baseMapWork" checked>패널 격자</label>
+<label>경계점 <select id="baseMapTarget"><option value="">선택 안 함</option></select></label>
+<button id="baseMapPrecision" type="button">정밀 확인 · 30초</button>
+</div></details>
+</div></div>
+<p id="baseMapStatus" role="status"></p>
+<p id="baseMapPrecisionStatus" role="status" aria-live="polite"></p>
+<p id="baseMapGpsStatus" role="status">빨간 점을 누르고 내 위치를 켜면 거리를 확인할 수 있습니다.</p>
+</details>
+<div id="parcelDrawing"><p id="gridStatus"></p>
+<p id="mapHelp">도형 안을 눌러 작업점을 찍거나, 좌표표에서 경계점을 선택하세요.</p>
+<div id="boundaryTools" class="no-print"><label><input type="checkbox" id="showBoundaryLabels">경계점 번호 모두 보기</label></div>
+<svg id="map" role="img" aria-label="필지 경계와 동서·남북 작업선"></svg>
+<p id="boundaryReadout" role="status" hidden></p></div>
+<p id="pointStatus" role="status"></p>
+<h3>현장 확인점</h3><div class="table-wrap"><table><thead><tr><th>번호</th><th>구분</th><th>동(m)</th><th>북(m)</th></tr></thead><tbody id="marks"></tbody></table></div>
+<p>동·북 좌표는 EPSG:5179 평면 좌표입니다. 현장 확인점과 도면 경계점은 현장 측량 시 참고할 위치입니다.</p>
+<details id="coordinateTable"><summary>경계점 좌표 보기</summary><div class="table-wrap"><table><thead><tr><th>필지/링/점</th><th>동(m)</th><th>북(m)</th><th class="no-print">표시</th></tr></thead><tbody id="coords"></tbody></table></div></details>
+<div class="work"><button id="copyResult" type="button">좌표 JSON 복사</button></div>
+<p id="downloadStatus" role="status"></p>
+<label for="resultText" id="resultTextLabel" hidden>조회 결과 원문</label>
+<textarea id="resultText" readonly hidden></textarea>
+<div id="reportControls" class="no-print">
+<h3>보고서 작성</h3>
+<details id="consultation"><summary>개발부서 사전협의 내용 입력</summary>
+<label for="projectPurpose">사업 목적</label><textarea id="projectPurpose" maxlength="600"></textarea>
+<label for="accessNotes">진입 경로·현장 확인 사항</label><textarea id="accessNotes" maxlength="900"></textarea>
+<label for="reviewNotes">담당 부서에 확인할 사항</label><textarea id="reviewNotes" maxlength="900"></textarea>
+</details>
+<p id="reportStatus" role="status" hidden></p>
+<fieldset id="reportChoices"><legend>포함할 항목</legend>
+<label><input type="checkbox" value="boundary" checked>필지 경계도</label>
+<label><input type="checkbox" value="measurements" checked>변마다 길이·둘레·면적</label>
+<label><input type="checkbox" value="sections">선택한 간격의 단면도</label>
+<label><input type="checkbox" value="marks">현장 확인점 목록</label>
+<label><input type="checkbox" id="reportRoad" value="road">도로 폭 검토도</label>
+<div id="roadSettings" hidden><p>현재 조회한 필지가 도로인 경우, 도로를 가로지르는 방향을 선택하세요.</p>
+<label for="roadDirection">단면 방향 <select id="roadDirection"><option value="">방향 선택</option><option value="1">동서</option><option value="0">남북</option></select></label></div>
+</fieldset>
+<div class="work"><button id="makeReport" type="button">선택 항목으로 보고서 작성</button></div>
+</div>
+</section>
+<section id="report" hidden aria-labelledby="reportTitle">
+<h2 id="reportTitle">개발행위 사전협의 보고서</h2><p id="reportMeta"></p>
+<form id="reportDownload" method="post" action="/api/report-download" enctype="multipart/form-data" class="work">
+<input type="hidden" name="report">
+<input type="hidden" name="pnu">
+<button id="reportDownloadButton" type="submit" disabled>보고서 PDF 다운로드</button>
+<span id="reportDownloadStatus" role="status"></span>
+</form>
+<div id="reportContent"></div>
+</section>
+<section id="solarProposal"></section>
+</main>
+<script type="module">
+import {layoutReport} from '/layout-report.mjs';
+import { attachBaseMap } from '/base-map.mjs?v=api-first1';
+import { makeGrid, contains } from '/grid.mjs';
+import { reportPdf } from '/report-pdf.mjs';
+import { boundaryMeasurements, sectionRows, reportTable } from '/report.mjs';
+import { locate, boundary, directParcelNumber, boundaryByNumber, request, resolveSite } from '/parcel.mjs';
+const byId = id => document.getElementById(id);
+
+let layoutRevision = 0;
+let gridSettings = {panelWidth:1.303, panelLength:2.384, spacingX:1.303, spacingY:2.384, axes:[0,1]};
+function gridSummary() { return '패널 ' + gridSettings.panelWidth.toFixed(3) + ' × ' + gridSettings.panelLength.toFixed(3) + 'm'; }
+function loadGridSettings(saved) {
+  if (!saved || !['panelWidth','panelLength','spacingX','spacingY'].every(key =>
+      Number.isFinite(saved[key]) && saved[key] >= 0.1 && saved[key] <= 100) ||
+      !Array.isArray(saved.axes) || saved.axes.some(axis => axis !== 0 && axis !== 1)) return;
+  gridSettings = {...saved, axes:[...new Set(saved.axes)]};
+  const value = saved.panelWidth + ',' + saved.panelLength;
+  const select = byId('panelPreset');
+  select.querySelector('option[data-saved]')?.remove();
+  if (![...select.options].some(option=>option.value===value)) {
+    const option = new Option(saved.panelWidth + ' × ' + saved.panelLength + 'm · 저장 규격',value);
+    option.dataset.saved='true';select.append(option);
+  }
+  select.value=value;
+}
+byId('panelPreset').onchange = event => {
+  const [width,length] = event.target.value.split(',').map(Number);
+  gridSettings = {panelWidth:width,panelLength:length,spacingX:width,spacingY:length,axes:[0,1]};
+  layoutRevision++;pdfRevision++;
+  byId('report').hidden=true;byId('reportDownloadButton').disabled=true;
+  if(current){const index=selectedBoundary;render({...current,marks});if(index!==undefined)selectBoundaryPoint(index);}
+};
+let current;
+let activeLookup = 0;
+let pdfRevision = 0;
+const parcelHistory = new Map();
+const selectedParcels = new Set();
+const parcelColors = ['#176b54','#265c9b','#905229','#7b4392','#a3364a','#456821'];
+const {update:updateBaseMap, reportMaps} = attachBaseMap({
+  panel:byId('parcelBaseMap'),viewport:byId('baseMapViewport'),layerSelect:byId('baseMapType'),
+  outlines:byId('baseMapOutlines'),workLayers:byId('baseMapWork'),status:byId('baseMapStatus'),zoomIn:byId('baseMapZoomIn'),
+  zoomOut:byId('baseMapZoomOut'),fit:byId('baseMapFit'),locate:byId('baseMapLocate'),target:byId('baseMapTarget'),
+  gpsStatus:byId('baseMapGpsStatus'),precision:byId('baseMapPrecision'),precisionStatus:byId('baseMapPrecisionStatus'),colors:parcelColors
+});
+
+window.addEventListener('solar-layout-report',async({detail})=>{const reportWindow=window.open('','_blank');if(!reportWindow){byId('stepStatus').textContent='보고서 창을 열 수 없습니다. 이 사이트의 팝업을 허용한 뒤 다시 눌러주세요.';return}reportWindow.document.write('<p>위성사진 배치 보고서를 준비합니다…</p>');try{const maps=await reportMaps({proposal:true});reportWindow.document.open();reportWindow.document.write(layoutReport({...detail,image:maps?.work||''}));reportWindow.document.close();}catch(error){reportWindow.document.body.textContent='보고서 생성 실패: '+error.message;}});
+window.addEventListener('solar-photo-export',async({detail})=>{const status=byId('pvStats');try{status.textContent='위성사진 배치도를 생성하고 있습니다…';byId('baseMapType').value='Satellite';byId('baseMapType').dispatchEvent(new Event('change'));const maps=await reportMaps();if(!maps?.work)throw Error('배경지도를 불러온 뒤 다시 저장하세요.');const a=document.createElement('a');a.href=maps.work;a.download='태양광_'+(detail.mode==='roof'?'건물형':'토지형')+'_'+detail.count+'장.jpg';a.click();status.textContent='위성사진 배치도 다운로드를 요청했습니다. '+detail.count+'장 · '+detail.kw.toFixed(2)+'kW';}catch(e){status.textContent=e.message;}});
+
+function recordParcel(data) {
+  const pnu = data.features[0]?.pnu;
+  if (!/^\d{19}$/.test(pnu) || !data.features.every(feature => feature.pnu === pnu)) return;
+  const saved = {...data,marks:parcelHistory.get(pnu)?.marks ?? marks};
+  parcelHistory.set(pnu,saved);
+  selectedParcels.add(pnu);
+  renderParcelHistory();
+  showSelectedParcels();
+}
+
+function renderParcelHistory() {
+  const list = byId('parcelSelections');
+  list.replaceChildren();
+  for (const [pnu,data] of parcelHistory) {
+    const input = Object.assign(document.createElement('input'),{type:'checkbox',checked:selectedParcels.has(pnu)});
+    const label = document.createElement('label');
+    label.append(input,document.createTextNode(data.features[0].address || pnu));
+    input.onchange = () => {
+      if (input.checked) selectedParcels.add(pnu);
+      else selectedParcels.delete(pnu);
+      updateParcelSelection();
+      showSelectedParcels();
+    };
+    list.append(label);
+  }
+  byId('parcelHistory').hidden = !parcelHistory.size;
+  updateParcelSelection();
+}
+
+function updateParcelSelection() {
+  byId('combineParcels').disabled = !selectedParcels.size;
+  byId('parcelHistoryStatus').textContent = selectedParcels.size + '개 선택';
+}
+
+let displayedSelection = '';
+
+function showSelectedParcels(scroll = false) {
+  const selection = [...parcelHistory].filter(([pnu]) => selectedParcels.has(pnu));
+  const signature = selection.map(([pnu,data]) => pnu + ':' + data.retrievedAt).join('|');
+  if (!selection.length) {
+    displayedSelection = '';
+    resetLookup();
+    byId('parcelHistoryStatus').textContent = '보고서에 넣을 필지를 선택하세요.';
+    return;
+  }
+  if (displayedSelection !== signature || byId('result').hidden) {
+    resetLookup();
+    const parcels = selection.map(([,data]) => data);
+    const data = parcels.length === 1 ? parcels[0] : {
+      crs:'EPSG:5179',source:'브이월드 연속지적도',retrievedAt:parcels.map(data => data.retrievedAt).sort().at(-1),
+      features:parcels.flatMap(data => data.features),
+      marks:parcels.flatMap((data,index) => (data.marks ?? []).map(mark => ({...mark,id:(index+1)+'-'+mark.id})))
+    };
+    show(data);
+    displayedSelection = byId('result').hidden ? '' : signature;
+  }
+  if (!byId('result').hidden) {
+    byId('parcelHistoryStatus').textContent = selection.length + '개 선택 · 도면과 보고서에 포함';
+    if (scroll) byId('parcelBaseMap').scrollIntoView({block:'start'});
+  }
+}
+
+byId('combineParcels').onclick = () => showSelectedParcels(true);
+
+function showLocationPending(address, message) {
+  byId('locationHeading').textContent = '필지 조회 결과';
+  byId('resolvedAddress').textContent = address;
+  byId('locationCoords').textContent = message;
+  byId('baseMap').hidden = true;
+  byId('mapLink').hidden = true;
+  byId('location').hidden = false;
+}
+
+function showLocation({address, coordinates:[lon, lat]}) {
+  byId('locationHeading').textContent = '주소 위치';
+  byId('baseMap').hidden = false;
+  byId('mapLink').hidden=false;
+  byId('mapLink').textContent = '지도에서 위치 확인';
+  byId('resolvedAddress').textContent = address;
+  byId('locationCoords').textContent = `위도 ${lat.toFixed(7)} · 경도 ${lon.toFixed(7)} (WGS84)`;
+  const box = [lon-.002, lat-.0014, lon+.002, lat+.0014].join(',');
+  byId('baseMap').src = 'https://www.openstreetmap.org/export/embed.html?' +
+    new URLSearchParams({bbox:box, layer:'mapnik', marker:`${lat},${lon}`});
+  byId('mapLink').href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=19/${lat}/${lon}`;
+  byId('location').hidden = false;
+}
+
+byId('clearLookup').onclick = () => {
+  addressPair.hidden=true;
+  window.dispatchEvent(new CustomEvent('parcel-plan-clear'));
+  resetLookup();
+  current = undefined; marks = []; polygons = []; boundaryPoints = [];
+  parcelHistory.clear(); selectedParcels.clear();
+  renderParcelHistory();
+  byId('query').value = '';
+  byId('status').textContent = '조회 결과를 비웠습니다. 새 지번을 입력하세요.';
+  byId('query').focus();
+};
+
+function resetLookup() {
+  updateBaseMap(null);
+  displayedSelection = '';
+  activeLookup++;
+  byId('location').hidden = true;
+  byId('baseMap').removeAttribute('src');
+  byId('result').hidden = true;
+  byId('report').hidden = true;
+  pdfRevision++;
+  byId('reportStatus').hidden = true;
+  byId('coordinateTable').open = false;
+  byId('downloadStatus').textContent = '';
+  byId('resultTextLabel').hidden = true;
+  byId('resultText').hidden = true;
+  byId('resultText').value = '';
+  return activeLookup;
+}
+let polygons = [];
+let marks = [];
+let gridLines = [];
+let boundaryPoints = [];
+let selectedBoundary;
+let mapBounds;
+let gridMessage = '';
+let gridError = '';
+const svg = (name, attributes) => {
+  const element = document.createElementNS('http://www.w3.org/2000/svg',name);
+  for (const [key,value] of Object.entries(attributes)) element.setAttribute(key,value);
+  return element;
+};
+function renderMarks() {
+  const group = byId('pointLayer');
+  group.replaceChildren();
+  const table = byId('marks');
+  table.replaceChildren();
+  for (const {id, kind, x, y} of marks) {
+    group.append(svg('circle',{cx:x,cy:-y,r:.25,fill:'#004ead'}));
+    const label = svg('text',{x:x+.35,y:-y-.35,fill:'#004ead','font-size':'.85',class:'mark'});
+    label.textContent = id;
+    group.append(label);
+    const row = table.insertRow();
+    for (const value of [id,kind,x.toFixed(3),y.toFixed(3)]) row.insertCell().textContent = value;
+  }
+}
+function addMark(x, y, kind) {
+  marks.push({id:'M-'+String(marks.length+1).padStart(2,'0'),kind,x,y});
+  const pnu = current?.features[0]?.pnu;
+  if (parcelHistory.has(pnu) && current.features.every(feature => feature.pnu === pnu)) parcelHistory.get(pnu).marks = marks;
+  byId('pointStatus').textContent = marks.at(-1).id + ' 표시 완료';
+  renderMarks();
+}
+function renderBoundaryLabels(layer = byId('boundaryLayer'), visible = byId('showBoundaryLabels').checked) {
+  if (!layer || !mapBounds) return;
+  layer.replaceChildren();
+  const {left, right, top, bottom} = mapBounds;
+  const map = byId('map');
+  const units = Math.max((right-left) / (map.clientWidth || 320), (top-bottom) / (map.clientHeight || 300));
+  for (const point of boundaryPoints) {
+    const {x,y,index,reference} = point;
+    const active = index === selectedBoundary;
+    const circle = svg('circle',{cx:x,cy:-y,r:units*(active ? 6 : 4),fill:active?'#df2020':'#a01b1b',
+      stroke:'white','stroke-width':1.1,'vector-effect':'non-scaling-stroke'});
+    circle.dataset.boundaryIndex = index;
+    circle.style.cursor = 'pointer';
+    layer.append(circle);
+    if (!visible && !active) continue;
+    const label = svg('text',{x:x+(x>(left+right)/2 ? -7 : 7)*units,
+      y:-y+(y>top-16*units ? 14 : -7)*units, 'text-anchor':x>(left+right)/2?'end':'start',
+      'font-size':(active ? 13 : 10)*units, 'font-weight':active?'700':'600',class:'boundary-label'});
+    label.textContent = active ? reference + ' · ' + x.toFixed(3) + ', ' + y.toFixed(3) :
+      (polygons.length === 1 && polygons[0].length === 1 ? point.number : reference);
+    layer.append(label);
+  }
+}
+
+function selectBoundaryPoint(index) {
+  const point = boundaryPoints[index];
+  if (!point) return;
+  selectedBoundary = index;
+  const readout = byId('boundaryReadout');
+  readout.textContent = '경계점 ' + point.reference + ' · 동 ' + point.x.toFixed(3) + ' m · 북 ' + point.y.toFixed(3) + ' m';
+  readout.hidden = false;
+  renderBoundaryLabels();
+}
+
+byId('showBoundaryLabels').onchange = () => renderBoundaryLabels();
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => renderBoundaryLabels()).observe(byId('map'));
+
+byId('map').onclick = event => {
+  if (event.target.dataset.boundaryIndex !== undefined) {
+    selectBoundaryPoint(Number(event.target.dataset.boundaryIndex));
+    return;
+  }
+  const map = byId('map');
+  const transform = map.getScreenCTM();
+  if (!transform) return;
+  const {x,y} = new DOMPoint(event.clientX,event.clientY).matrixTransform(transform.inverse());
+  if (polygons.some(polygon => contains(polygon,x,-y))) addMark(x,-y,'사용자 작업점');
+  else byId('pointStatus').textContent = '필지 안쪽을 눌러주세요.';
+};
+function render(data) {
+  current = data;
+  window.dispatchEvent(new CustomEvent("parcel-plan", {detail:data}));
+  byId('testWarning').hidden = data.testData !== true;
+  marks = Array.isArray(data.marks) && data.marks.every(m => typeof m.id === 'string' && typeof m.kind === 'string' && Number.isFinite(m.x) && Number.isFinite(m.y)) ? data.marks : [];
+  polygons = data.features.flatMap(({ geometry }) => geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates);
+  const points = polygons.flat(2);
+  let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+  for (const [x,y] of points) {
+    left=Math.min(left,x); right=Math.max(right,x); bottom=Math.min(bottom,y); top=Math.max(top,y);
+  }
+  const pad = Math.max(right-left,top-bottom,1) * .08;
+  const map = byId('map');
+  map.replaceChildren();
+  mapBounds = {left:left-pad,right:right+pad,top:top+pad,bottom:bottom-pad};
+  boundaryPoints = [];
+  selectedBoundary = undefined;
+  byId('boundaryReadout').hidden = true;
+  map.setAttribute('viewBox', [left-pad,-top-pad,right-left+2*pad,top-bottom+2*pad].join(' '));
+  const pnus = [...new Set(data.features.map(feature => feature.pnu))];
+  const polygonColors = data.features.flatMap(feature => {
+    const count = feature.geometry.type === 'Polygon' ? 1 : feature.geometry.coordinates.length;
+    return Array(count).fill(parcelColors[pnus.indexOf(feature.pnu) % parcelColors.length]);
+  });
+  for (const [polygonIndex, polygon] of polygons.entries()) {
+    const color = polygonColors[polygonIndex];
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', polygon.map(ring => ring.map(([x,y],i) => (i ? 'L' : 'M') + x + ' ' + -y).join(' ') + ' Z').join(' '));
+    for (const [k,v] of Object.entries({fill:color,'fill-opacity':'.16','fill-rule':'evenodd',stroke:color,'stroke-width':2,'vector-effect':'non-scaling-stroke'})) path.setAttribute(k,v);
+    map.append(path);
+  }
+  const gridLayer = svg('g', {id:'gridLayer','aria-hidden':'true','stroke-width':.75});
+  gridLines = [];
+  gridError = '';
+  try {
+    const lines = makeGrid(polygons, gridSettings);
+    gridLines = lines;
+    for (const {axis,a,b} of lines) gridLayer.append(svg('line',{x1:a[0],y1:-a[1],x2:b[0],y2:-b[1],stroke:axis===0?'#428a98':'#77925f','vector-effect':'non-scaling-stroke'}));
+    gridMessage = gridSummary() + ' · 도면 기준선 ' + lines.length + '개 구간';
+  } catch(error) { gridMessage = error.message; gridError = error.message; }
+  byId('gridStatus').textContent = gridMessage;
+  map.append(gridLayer,svg('g',{id:'pointLayer','pointer-events':'none'}),svg('g',{id:'boundaryLayer'}));
+  byId('pointStatus').textContent = '';
+  renderMarks();
+  byId('meta').textContent = data.source + ' · ' + data.crs + ' (동·북, m) · ' + new Date(data.retrievedAt).toLocaleString('ko-KR') + ' · ' + data.features.map(f => [f.address,f.pnu].filter(Boolean).join(' ')).filter(Boolean).join(' / ');
+  const rows = document.createDocumentFragment();
+  data.features.forEach(({geometry},f) => {
+    const parts = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+    parts.forEach((polygon,p) => polygon.forEach((ring,r) => ring.slice(0,-1).forEach(([x,y],i) => {
+      const row = document.createElement('tr');
+      const reference = f+1+'/'+(p+1)+'-'+(r+1)+'/'+(i+1);
+      const index = boundaryPoints.length;
+      boundaryPoints.push({x,y,index,reference,number:i+1});
+      for (const value of [reference, x.toFixed(3), y.toFixed(3)]) row.insertCell().textContent = value;
+      const cell = row.insertCell();
+      cell.className = 'no-print';
+      const button = Object.assign(document.createElement('button'), {type:'button',className:'point-button',textContent:'경계점 표시'});
+      button.onclick = () => addMark(x,y,'도면 경계점');
+      const showPoint = Object.assign(document.createElement('button'), {type:'button',className:'point-button',textContent:'지도에서 보기'});
+      showPoint.onclick = () => {
+        selectBoundaryPoint(index);
+        byId('parcelDrawing').scrollIntoView({block:'start'});
+      };
+      cell.append(showPoint, button);
+      rows.append(row);
+    })));
+  });
+  byId('coords').replaceChildren(rows);
+  byId('result').hidden = false;
+  renderBoundaryLabels();
+  updateBaseMap(data,gridLines,boundaryPoints);
+}
+const fixtures = [
+  {
+    "address": "경기도 안성시 일죽면 장암리 631-1",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[950000,1900000],[950036,1900000],[950030,1900024],[950017,1900020],[950004,1900027],[950000,1900000]]]
+    }
+  },
+  {
+    "address": "경기도 안성시 일죽면 장암리 631-2",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[950038,1900000],[950065,1900000],[950065,1900026],[950038,1900026],[950038,1900000]],[[950047,1900008],[950055,1900008],[950055,1900016],[950047,1900016],[950047,1900008]]]
+    }
+  },
+  {
+    "address": "경기도 안성시 일죽면 장암리 631-3",
+    "geometry": {
+      "type": "MultiPolygon",
+      "coordinates": [
+        [[[950068,1900000],[950086,1900000],[950086,1900015],[950068,1900015],[950068,1900000]]],
+        [[[950068,1900019],[950086,1900019],[950086,1900034],[950068,1900034],[950068,1900019]]]
+      ]
+    }
+  }
+];
+function show(data) {
+  try {
+    render(data);
+    byId('status').textContent = '경계 도형을 불러왔습니다.';
+  } catch {
+    byId('result').hidden = true;
+    byId('status').textContent = '도형 파일의 좌표와 형식을 확인하세요.';
+  }
+}
+const addressPair=document.createElement('div');addressPair.id='addressPair';addressPair.hidden=true;addressPair.style.cssText='margin:10px 0;padding:12px;border:1px solid #b7cec3;border-radius:8px;background:#f5faf7';
+byId('search').after(addressPair);
+window.addEventListener('site-address-resolved',({detail})=>{addressPair.replaceChildren();for(const [label,value] of [['도로명주소',detail.roadAddress],['지번주소',detail.parcelAddress]]){if(!value)continue;const line=document.createElement('p');line.style.margin='5px 0';const title=document.createElement('strong');title.textContent=label+' ';line.append(title,document.createTextNode(value));addressPair.append(line)}addressPair.hidden=false;});
+byId('query').addEventListener('input',()=>{addressPair.hidden=true;});
+function showAddressStatus(message) { byId('addressStatus').textContent=message;byId('addressStatus').hidden=!message; }
+
+byId('search').onsubmit = async event => {
+  event.preventDefault();
+  showAddressStatus('');
+  const lookup = resetLookup();
+  const address = byId('query').value.trim();
+  if (address) window.dispatchEvent(new CustomEvent('parcel-plan-clear'));
+  if (!address) {
+    byId('status').textContent = '지번 주소를 입력하세요.';
+    return;
+  }
+  byId('status').textContent = '브이월드에서 주소 위치를 확인하는 중입니다.';
+  showLocationPending(address, '좌표와 필지 경계를 조회하고 있습니다.');
+  let location;
+  try {
+    const data=await resolveSite(address);
+    if(lookup!==activeLookup)return;
+    byId('location').hidden=true;show(data);
+    if(!byId('result').hidden)recordParcel(data);
+    byId('status').textContent='필지 경계를 불러왔습니다. 건물 좌표를 확인합니다.';
+    if(byId('loadBuildingCoordinates')?.onclick)await byId('loadBuildingCoordinates').onclick();
+    if(lookup===activeLookup&&!byId('result').hidden)byId('parcelBaseMap').scrollIntoView({block:'start'});
+  } catch (error) {
+    if (lookup !== activeLookup) return;
+    byId('status').textContent = (location ? '주소 위치 확인 완료 · 경계 조회 실패. ' : '') + (error.name==='TimeoutError'?'주소 서버 응답이 지연됐습니다. 잠시 후 다시 검색해 주세요.':error.message);
+    if (!location) showLocationPending(address, '브이월드에서 좌표와 필지 경계를 가져오지 못했습니다. 아래 지도에서 입력한 주소를 검색할 수 있습니다.');
+    byId('location').scrollIntoView({block:'nearest'});
+  }
+};
+window.addEventListener('building-coordinate-site', ({detail}) => {
+  resetLookup();
+  show(detail);
+});
+
+byId('examples').onclick = event => {
+  const lot = event.target.dataset.lot;
+  if (!lot) return;
+  resetLookup();
+  const found = fixtures.find(feature => feature.address.endsWith(' ' + lot));
+  show({ features:[found], crs:'EPSG:5179', source:'테스트 전용 · 임의 좌표', retrievedAt:new Date().toISOString(), testData:true });
+};
+byId('file').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const lookup = resetLookup();
+  try {
+    if (file.size > 1000000) throw Error();
+    const data = JSON.parse(await file.text());
+    if (lookup !== activeLookup) return;
+    if (data.crs !== 'EPSG:5179' || !data.features?.length ||
+        !data.features.every(f => ['Polygon','MultiPolygon'].includes(f.geometry?.type))) throw Error();
+    loadGridSettings(data.gridSettings ?? {panelWidth:1.3,panelLength:1.3,spacingX:1.3,spacingY:1.3,axes:[0,1]});
+    show(data);
+    const saved = data.location;
+    if (!data.testData && typeof saved?.address === 'string' && saved.coordinates?.length === 2 && saved.coordinates.every(Number.isFinite)) showLocation(saved);
+  } catch {
+    if (lookup === activeLookup) byId('status').textContent = '이 앱에서 저장한 작업도 JSON을 선택하세요.';
+  }
+};
+function resultJson() {
+  return JSON.stringify({...current, marks, gridSettings}, null, 2);
+}
+byId('copyResult').onclick = async () => {
+  const json = resultJson();
+  try {
+    await navigator.clipboard.writeText(json);
+    byId('downloadStatus').textContent = '좌표 JSON을 복사했습니다.';
+  } catch {
+    const field = byId('resultText');
+    field.value = json;
+    field.hidden = false;
+    byId('resultTextLabel').hidden = false;
+    field.focus();
+    field.select();
+    byId('downloadStatus').textContent = '아래 내용을 길게 눌러 모두 선택한 뒤 복사하세요.';
+  }
+};
+const reportLabels = {
+  boundary:'필지 경계도', measurements:'변마다 길이·둘레·면적', sections:'선택한 간격의 단면도',
+  marks:'현장 확인점 목록', road:'도로 폭 검토도'
+};
+const sectionHeaders = ['도형','방향','기준선(m)','시작(m)','끝(m)','길이(m)'];
+
+function reportParagraph(message) {
+  const p = document.createElement('p');
+  p.textContent = message;
+  return p;
+}
+
+function reportDrawing(directions = [], includeMarks = false, includeLabels = false) {
+  const drawing = byId('map').cloneNode(true);
+  drawing.removeAttribute('id');
+  const boundaryLayer = drawing.querySelector('#boundaryLayer');
+  boundaryLayer.removeAttribute('id');
+  if (includeLabels) renderBoundaryLabels(boundaryLayer, true);
+  else if (directions.length) boundaryLayer.remove();
+  const grid = drawing.querySelector('#gridLayer');
+  for (const [i, line] of Array.from(grid.children).entries()) {
+    if (!directions.includes(gridLines[i]?.axis)) line.remove();
+  }
+  grid.removeAttribute('id');
+  const points = drawing.querySelector('#pointLayer');
+  if (!includeMarks) points.remove();
+  else points.removeAttribute('id');
+  return drawing;
+}
+
+function reportItems(item, roadDirection, includeMarks, computed) {
+  switch (item) {
+    case 'boundary': {
+      const maps = computed.maps;
+      const panels = maps ? [
+        ['1. ' + maps.title + ' 원본',maps.original],
+        ['2. ' + maps.title + ' · 필지 경계',maps.overlay],
+        ['3. ' + maps.title + ' · 필지 경계·경계점 번호·선택한 간격의 기준선',maps.work]
+      ].flatMap(([title,src]) => {
+        const image = Object.assign(document.createElement('img'),{src,alt:title});
+        image.dataset.reportMap = '';
+        image.style.maxWidth = '100%';
+        const caption = reportParagraph(title);
+        caption.dataset.reportMapCaption = '';
+        return [caption,image];
+      }) : computed.mapError ? [reportParagraph('배경지도 첨부 실패 · ' + computed.mapError + ' 지도를 확인한 뒤 보고서를 다시 작성하세요.')] : [];
+      return [...panels, reportParagraph(gridMessage),
+        ...(!maps || includeMarks ? [reportParagraph('필지 작업도'),reportDrawing([0,1], includeMarks, true)] : []), ...(!byId('boundaryReadout').hidden ? [reportParagraph(byId('boundaryReadout').textContent)] : [])];
+    }
+    case 'measurements': {
+      const {area, perimeter, edges} = computed.measurements;
+      return [reportParagraph('도면상 면적 ' + area.toFixed(2) + ' ㎡ · 경계 길이 합계 ' + perimeter.toFixed(2) + ' m (필지별 경계와 내부 링 포함)'),
+        reportTable(['도형','링','변','길이(m)'], edges.map(([part, ring, edge, length]) => [part,ring,edge,length.toFixed(2)]))];
+    }
+    case 'sections':
+      if (computed.gridError) return [reportParagraph(computed.gridError)];
+      return [reportParagraph(gridMessage), reportDrawing([0,1]), reportTable(sectionHeaders, computed.sections)];
+    case 'marks':
+      return marks.length ? [reportTable(['번호','구분','동(m)','북(m)'],
+        marks.map(({id,kind,x,y}) => [id,kind,x.toFixed(3),y.toFixed(3)]))] :
+        [reportParagraph('지정한 현장 확인점이 없습니다. 필지 도형 또는 경계점 좌표표에서 작업점을 찍을 수 있습니다.')];
+    case 'road': {
+      if (computed.gridError) return [reportParagraph(computed.gridError)];
+      const rows = computed.road;
+      return [reportParagraph('조회한 필지를 도로로 가정했습니다. 선택한 규격과 방향으로 그은 단면의 지적도상 구간 길이입니다. 도로와 단면이 직각을 이루는 지점에서 폭 비교에 쓸 수 있습니다. 실제 통행 가능 폭은 현장에서 확인해야 합니다.'),
+        reportDrawing([Number(roadDirection)]),
+        rows.length ? reportTable(sectionHeaders,rows) : reportParagraph('이 방향의 단면이 없습니다. ' + gridMessage)];
+    }
+  }
+}
+
+function consultationSummary(data) {
+  const grouped = new Map();
+  for (const feature of data.features) {
+    const key = feature.pnu || feature.address || '필지';
+    const previous = grouped.get(key) ?? {address:feature.address || key,pnu:feature.pnu || '—',area:0};
+    const parts = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+    previous.area += boundaryMeasurements(parts).area;
+    grouped.set(key,previous);
+  }
+  const entries = [...grouped.values()];
+  const heading = document.createElement('h3');
+  heading.textContent = '사업 대상 및 사전협의';
+  const fields = [
+    ['사업 목적',byId('projectPurpose').value],
+    ['진입 경로·현장 확인 사항',byId('accessNotes').value],
+    ['담당 부서에 확인할 사항',byId('reviewNotes').value]
+  ];
+  return [heading, reportTable(['도면 구분','대상 필지','고유번호','도면 면적(㎡)'],
+    entries.map(({address,pnu,area},index) => ['필지 '+(index+1),address,pnu,area.toFixed(2)])),
+    reportParagraph('대상 '+entries.length+'개 필지 · 도면 면적 합계 '+entries.reduce((sum,e) => sum+e.area,0).toFixed(2)+'㎡'),
+    ...(entries.length > 1 ? [reportParagraph('여러 필지를 한 도면에 표시했습니다. 색은 필지 목록 순서대로 녹색, 파란색, 갈색, 보라색, 자주색, 올리브색을 반복합니다. 면적은 필지별 단순 합계입니다.')] : []),
+    ...fields.filter(([,value]) => value.trim()).map(([label,value]) => reportParagraph(label+' · '+value.trim())),
+    reportParagraph('사전협의 요청 · 적용되는 개발행위 기준, 진입로 요건 및 현장 확인 범위, 신청 전 필요한 자료를 검토해 주시기 바랍니다.')];
+}
+
+async function buildReport() {
+  const checked = Array.from(byId('reportChoices').querySelectorAll('input:checked'), input => input.value);
+  const roadDirection = byId('roadDirection').value;
+  const status = byId('reportStatus');
+  status.textContent = !checked.length ? '보고서에 넣을 항목을 하나 이상 선택하세요.' :
+    checked.includes('road') && !roadDirection ? '도로를 가로지르는 단면 방향을 선택하세요.' : '';
+  status.hidden = !status.textContent;
+  if (!status.hidden) {
+    byId('report').hidden = true;
+    return false;
+  }
+  const lookup = activeLookup;
+  const layout = layoutRevision;
+  const lines = gridLines.map(line => ({...line}));
+  status.hidden = false;
+  status.textContent = '서울 서버에서 보고서를 계산하는 중입니다.';
+  let computed;
+  try {
+    const mapResult = checked.includes('boundary') && !current.testData ?
+      reportMaps().then(maps => ({maps}),error => ({mapError:error.message})) : Promise.resolve({});
+    const [calculations, maps] = await Promise.all([
+      Promise.resolve({gridError,measurements:boundaryMeasurements(polygons), sections:sectionRows(lines), road:sectionRows(lines,roadDirection)}), mapResult
+    ]);
+    computed = {...calculations,...maps};
+  } catch (error) {
+    if (lookup === activeLookup) status.textContent = '보고서 작성 실패 · ' + (error.name==='TimeoutError'?'주소 서버 응답이 지연됐습니다. 잠시 후 다시 검색해 주세요.':error.message);
+    return false;
+  }
+  if (lookup !== activeLookup || layout !== layoutRevision) return false;
+  status.textContent = '보고서를 작성했습니다.';
+  byId('reportMeta').textContent = byId('meta').textContent;
+  const content = byId('reportContent');
+  content.replaceChildren(reportParagraph(current.testData ?
+    '테스트 전용 · 임의 좌표 · 제출 금지' :
+    '연속지적도 평면 좌표로 작성한 사전협의 자료입니다. 현장 경계와 치수는 지적측량으로 확인하세요.'), ...consultationSummary(current));
+  for (const item of checked) {
+    const section = document.createElement('section');
+    const title = document.createElement('h3');
+    title.textContent = reportLabels[item];
+    section.append(title, ...reportItems(item, roadDirection, checked.includes('marks'), computed));
+    content.append(section);
+  }
+  byId('report').hidden = false;
+  return true;
+}
+
+async function prepareReportDownload() {
+  const revision = ++pdfRevision;
+  const form = byId('reportDownload');
+  const button = byId('reportDownloadButton');
+  const status = byId('reportDownloadStatus');
+  const reportField = form.elements.namedItem('report');
+  button.disabled = true;
+  reportField.value = '';
+  status.textContent = 'PDF 준비 중…';
+  const snapshot = document.createElement('main');
+  for (const id of ['reportTitle','reportMeta','reportContent']) snapshot.append(byId(id).cloneNode(true));
+  try {
+    const pdf = await reportPdf(snapshot);
+    if (pdf.size > 15_000_000) throw Error('PDF가 너무 큽니다. 보고서 항목을 줄여 다시 작성하세요.');
+    const payload = await new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(Error('PDF 파일을 읽지 못했습니다.'));
+      reader.readAsDataURL(pdf);
+    });
+    if (revision !== pdfRevision) return;
+    reportField.value = payload;
+    form.elements.namedItem('pnu').value = current.features.length === 1 ? current.features[0].pnu ?? '' : '';
+    button.disabled = false;
+    status.textContent = '';
+  } catch (error) {
+    if (revision === pdfRevision) status.textContent = 'PDF 준비 실패 · ' + (error.name==='TimeoutError'?'주소 서버 응답이 지연됐습니다. 잠시 후 다시 검색해 주세요.':error.message);
+  }
+}
+
+byId('reportRoad').onchange = event => { byId('roadSettings').hidden = !event.target.checked; };
+byId('makeReport').onclick = async () => {
+  const button = byId('makeReport');
+  button.disabled = true;
+  try {
+    if (!await buildReport()) return;
+    prepareReportDownload();
+    byId('report').scrollIntoView({block:'start'});
+  } catch (error) {
+    const status = byId('reportStatus');
+    status.hidden = false;
+    status.textContent = '보고서 작성 실패 · ' + (error.name==='TimeoutError'?'주소 서버 응답이 지연됐습니다. 잠시 후 다시 검색해 주세요.':error.message);
+  } finally {
+    button.disabled = false;
+  }
+};
+</script>
+
+<script type="module" src="/pv-design.mjs?v=api-first1"></script>
+
+</html>
+
+<script src="/install.js" defer></script>
