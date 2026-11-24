@@ -117,7 +117,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   let buildingLines=true;window.addEventListener('site-boundary-visibility',({detail})=>{outlines.checked=detail.land;buildingLines=detail.building;draw();});
   let solarLayout={panels:[],buildings:[],mode:'off'},roofPicking=false,crosshairMode=false;window.addEventListener('site-roof-picking',({detail})=>{roofPicking=typeof detail==='object'?detail.on:detail;crosshairMode=!!detail?.crosshair;emitCursor();});
   function emitCursor(){if(features.length)window.dispatchEvent(new CustomEvent('site-map-cursor',{detail:projectedFromWorld(center)}));}
-  window.addEventListener('site-map-center-request',emitCursor);window.addEventListener('site-map-center',({detail})=>{center=world(detail);draw();});window.addEventListener('site-map-nudge',({detail})=>{if(!features.length)return;const p=projectedFromWorld(center);center=world([p[0]+detail[0],p[1]+detail[1]]);draw();});
+  window.addEventListener('site-map-manual-fit',()=>fitFeatures());window.addEventListener('site-map-center-request',emitCursor);window.addEventListener('site-map-center',({detail})=>{center=world(detail);draw();});window.addEventListener('site-map-nudge',({detail})=>{if(!features.length)return;const p=projectedFromWorld(center);center=world([p[0]+detail[0],p[1]+detail[1]]);draw();});
   window.addEventListener('solar-layout',({detail})=>{solarLayout=detail;draw();});
   function draw() {
     if (!panel.open || !features.length) return;
