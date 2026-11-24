@@ -8,6 +8,33 @@ export function installStructurePlanner(parent,{standalone=false}={}){
  <p class="struct-note">건물선 기준으로 단을 나눕니다. 지붕 경사는 건물의 짧은 변 방향이며 음수 입력 시 내리막입니다. 앞기둥은 지붕·베이스 상단부터 베이스 부재 하단까지의 길이입니다. 남중고도 30°는 고정입니다.</p>
  <details><summary>간격·부재 규격 미세 조정</summary><div class="struct-fields"><label>기둥 가로 간격 m<input data-key="postSpacing" type="number" min=".3" step=".1" value="2.8"></label><label>베이스 지지 간격 m<input data-key="baseSpacing" type="number" min=".3" step=".1" value="3"></label><label>C형강 간격 m<input data-key="railSpacing" type="number" min=".2" step=".1" value="1.2"></label><label>최소 단 사이 통로 m<input data-key="minAisle" type="number" min="0" step=".1" value=".1"></label><label>베이스 부재 높이 m<input data-key="baseDepth" type="number" min=".01" step=".005" value=".075"></label><label>C형강 부재 높이 m<input data-key="railDepth" type="number" min=".01" step=".005" value=".075"></label><label>기둥 규격<input data-key="postSection" value="각관 100 × 100 × 3.2T"></label><label>베이스 규격<input data-key="baseSection" value="C-100 × 50 × 20 × 2.3T"></label><label>C형강 규격<input data-key="railSection" value="C-75 × 45 × 15 × 2.3T"></label></div></details>
  <div class="struct-actions"><button type="button" data-view="plan">평면</button><button type="button" data-view="iso">입체 보기</button><button type="button" data-view="front">정면</button><button type="button" data-view="side">단면</button><button type="button" data-view="rear">후면</button><button type="button" id="structureResetView">시점 초기화</button><button type="button" id="structureSave">작업값 저장</button></div><div class="struct-fields"><label>패널 투명도 · 하부가 비치게<input type="range" data-key="opacity" min=".08" max=".6" step=".02" value=".28"></label></div><p id="structureMessage" role="status">건물을 선택한 뒤 구조물 배치를 켜세요.</p><div id="structureScene" hidden><svg viewBox="0 0 900 500" role="img" aria-label="반투명 패널과 기둥·베이스·C형강 입체도"></svg></div><p class="struct-note">입체도를 손가락·마우스로 끌어 회전합니다. 두 손가락 또는 휠로 확대합니다. 회색: 기둥 · 주황: 베이스 · 청록: C형강 · 파랑: 반투명 패널 · 보라: 30° 그림자. 부재 규격의 초기값은 입력 예시이며 구조 안전을 보증하는 선정값이 아닙니다.</p><div class="struct-scroll" id="structureTable"></div>`;
+
+ // Keep the few working inputs directly above the drawing; fold secondary options.
+ const primary=root.querySelector('.struct-fields'),extra=document.createElement('details');
+ extra.className='struct-extra';extra.innerHTML='<summary>추가 설정 · 구조물 방식</summary>';
+ const extraFields=document.createElement('div');extraFields.className='struct-fields';
+ for(const label of [...primary.children]){const k=label.querySelector('[data-key]')?.dataset.key;if(!['axis','tiers','panelTilt','frontHeight'].includes(k))extraFields.append(label)}
+ extra.append(extraFields);
+ const sections=[...root.children],advanced=sections.find(e=>e.tagName==='DETAILS'),notes=sections.filter(e=>e.classList?.contains('struct-note')&&e.id!=='structureSurfaceLabel'),opacity=root.querySelector('[data-key=opacity]').closest('.struct-fields');
+ for(const note of notes)extra.append(note);if(advanced)extra.append(advanced);extra.append(opacity);
+ const actions=root.querySelector('.struct-actions'),scene=root.querySelector('#structureScene'),status=root.querySelector('#structureMessage'),table=root.querySelector('#structureTable');
+ root.append(primary,actions,scene,status,extra,table);
+ root.querySelector('#structureSurfaceLabel').style.display='none';
+ primary.querySelector('[data-key=axis]').closest('label').firstChild.textContent='분할 방향';
+ primary.querySelector('[data-key=frontHeight]').closest('label').firstChild.textContent='앞기둥 m';
+ primary.querySelector('[data-key=axis] option[value=depth]').textContent='세로 분할';
+ primary.querySelector('[data-key=axis] option[value=width]').textContent='가로 분할';
+ const compactStyle=document.createElement('style');compactStyle.textContent=`
+ #structurePlanner{padding:8px!important}#structurePlanner h2{font-size:17px!important;margin:2px 0 6px!important}
+ #structurePlanner>.struct-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0!important}
+ #structurePlanner>.struct-fields label{min-width:0;font-size:13px!important;line-height:1.2;gap:3px}
+ #structurePlanner>.struct-fields input,#structurePlanner>.struct-fields select{box-sizing:border-box;min-width:0;width:100%!important;min-height:36px!important;height:36px;font-size:16px!important;padding:3px 6px!important}
+ #structurePlanner .struct-actions{padding:6px 0!important;gap:4px}
+ #structurePlanner .struct-actions button{min-height:32px!important;padding:4px 7px!important;font-size:13px!important}
+ #structureScene{margin:0!important;height:380px}#structureMessage{font-size:13px!important;margin:5px 0!important}
+ #structurePlanner .struct-extra{margin-top:5px;padding:7px 0!important}
+ @media(max-width:600px){#structurePlanner>.struct-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#structureScene{height:310px}#structurePlanner .struct-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}#structurePlanner .struct-actions button{padding:4px 2px!important;font-size:12px!important}}
+ `;root.append(compactStyle);
  parent.append(root);const get=id=>root.querySelector('#'+id),inputs=[...root.querySelectorAll('[data-key]')],svg=get('structureScene').querySelector('svg');let cfg={...defaultStructure},surface=null,result=null,yaw=-.65,elev=.65,zoom=1,view='iso';const emit=()=>window.dispatchEvent(new CustomEvent('structure-config',{detail:{...cfg}}));
  const read=()=>{for(const input of inputs){const k=input.dataset.key;cfg[k]=input.type==='checkbox'?input.checked:k==='reverse'?input.value==='true':input.type==='number'||input.type==='range'?Number(input.value):input.value;}emit()};
  for(const input of inputs){input.addEventListener('change',read);if(input.type==='number'||input.type==='range')input.addEventListener('input',()=>{if(input.value!==''&&input.validity.valid)read()});}
