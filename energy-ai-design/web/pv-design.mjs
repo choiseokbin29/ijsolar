@@ -1,3 +1,4 @@
+import {symmetricRectangle} from './roof-symmetry.mjs';
 import {buildingCorrectionKey,correctedRoof,originalRoof,loadRoofCorrection,saveRoofCorrection} from './roof-correction.mjs';
 import {structurePlan,defaultStructure} from './structure-plan.mjs';
 import {installStructurePlanner} from './structure-ui.mjs';
@@ -207,3 +208,8 @@ manualButton.onclick=()=>{if(!data){notice('주소를 먼저 검색하세요.');
 get('manualRoofUndo').onclick=()=>{draft.pop();redraw();get('manualRoofStatus').textContent=draft.length+'점 지정 · 모서리를 순서대로 찍으세요.';};
 get('manualRoofFinish').onclick=()=>{try{commit(draft);document.body.classList.remove('manual-roof-edit');}catch(e){get('manualRoofStatus').textContent=e.message;}};
 get('manualRoofCancel').onclick=cancelManualRoof;
+
+// The same roof geometry drives the aerial map and the lower design window.
+function alignSelectedRoof(restore=false){try{if(manualSession||correctionSession)throw Error('영역 완료 또는 보정 적용 후 대칭을 맞추세요.');const roof=roofs[active];if(!roof)throw Error('건물 모서리 4점을 지정하고 영역 완료를 누르세요.');let next;if(restore){if(!roof.symmetryOriginalPoints)throw Error('되돌릴 대칭 보정이 없습니다.');next={...roof,points:roof.symmetryOriginalPoints.map(p=>p.slice())};delete next.symmetryOriginalPoints;}else{next={...roof,points:symmetricRectangle(roof.points),symmetryOriginalPoints:roof.symmetryOriginalPoints||roof.points.map(p=>p.slice()),type:'flat',ridge:[]};}if(!insetFacet({points:next.points,tilt:0},+get('pvSetback').value).length)throw Error('이격선이 생성되지 않습니다. 이격값을 확인하세요.');if(next.apiKey){next=correctedRoof(next,next.points);saveRoofCorrection(localStorage,next);}roofs[active]=next;placementReady=true;save();editor();redraw();const message=restore?'대칭 보정 전 점으로 복원했습니다.':'좌우 대칭 적용 · 마주 보는 변은 평행, 모서리는 직각으로 맞췄습니다.';get('buildingStatus').textContent=message;get('stepStatus').textContent=message;get('roofSymmetryStatus').textContent=message;}catch(error){get('roofSymmetryStatus').textContent=error.message;notice(error.message);}}
+const symmetryTools=document.createElement('div');symmetryTools.className='struct-actions';symmetryTools.innerHTML='<button type="button" id="roofSymmetry">좌우 대칭 맞추기</button><button type="button" id="roofSymmetryUndo">대칭 되돌리기</button><span id="roofSymmetryStatus" role="status" style="font-size:13px"></span>';
+structureUI.root.querySelector('.struct-actions').before(symmetryTools);get('roofSymmetry').onclick=()=>alignSelectedRoof();get('roofSymmetryUndo').onclick=()=>alignSelectedRoof(true);
