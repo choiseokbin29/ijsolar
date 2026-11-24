@@ -177,5 +177,6 @@ function proposalSiteInfo(){
 function proposalInstallationDimensions(){const r=roofs[active];if(!r||!layout?.panels?.length)return null;const [a,b]=r.points,t=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(t),s=Math.sin(t),points=layout.panels.flatMap(p=>p.points).map(([x,y])=>[(x-a[0])*c+(y-a[1])*s,-(x-a[0])*s+(y-a[1])*c]),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),depth=Math.max(...ys)-Math.min(...ys);return {width:Math.max(...xs)-Math.min(...xs),depth,slopeDepth:depth/Math.cos(Number(get('pvTilt').value)*Math.PI/180)};}
 
 const structureUI=installStructurePlanner(mapPanel);
+structureConfig=structureUI.getConfig();
 mapPanel.after(structureUI.root);
 window.addEventListener('structure-config',({detail})=>{structureConfig=detail;if(data){if(detail.enabled){get('pvMode').value='roof';placementReady=true;}redraw();}else send('structure-error','주소와 건물을 먼저 선택하세요.');});
