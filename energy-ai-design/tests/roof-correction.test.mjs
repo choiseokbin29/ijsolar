@@ -1,0 +1,7 @@
+import assert from 'node:assert/strict';import {buildingCorrectionKey,correctedRoof,originalRoof,loadRoofCorrection,saveRoofCorrection} from '../web/roof-correction.mjs';
+const source={points:[[0,0],[20,0],[20,10],[0,10]],originalPoints:[[0,0],[20,0],[20,10],[0,10]],source:'api',apiKey:'building-A',tiltA:20};const before=JSON.stringify(source),storage={values:new Map(),getItem(k){return this.values.get(k)||null},setItem(k,v){this.values.set(k,v)},removeItem(k){this.values.delete(k)}};
+const expanded=correctedRoof(source,[[0,0],[40,0],[40,15],[0,15]]);assert(expanded.corrected);assert.equal(JSON.stringify(source),before);assert.deepEqual(expanded.originalPoints,source.points);saveRoofCorrection(storage,expanded);
+const reload=loadRoofCorrection(storage,'building-A',source);assert.deepEqual(reload.points,expanded.points);assert.deepEqual(reload.originalPoints,source.points);assert.equal(loadRoofCorrection(storage,'building-B',source).corrected,undefined);
+assert.throws(()=>correctedRoof(source,[[0,0],[20,10],[20,0],[0,10]]),/교차/);assert.throws(()=>correctedRoof(source,[[0,0],[Infinity,2],[4,3]]));
+const restored=originalRoof(reload);assert.equal(restored.corrected,false);assert.deepEqual(restored.points,source.points);saveRoofCorrection(storage,restored);assert.equal(storage.values.size,0);assert.equal(buildingCorrectionKey({properties:{bd_mgt_sn:'id-A'}}),'id-A');
+console.log('PASS correction validation, immutable API original, per-building persistence, restore and cross-building isolation');
