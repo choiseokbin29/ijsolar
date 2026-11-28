@@ -1,1 +1,40 @@
-{"regions":["icn1"],"buildCommand":"node scripts/build-vercel.mjs","outputDirectory":"public","functions":{"api/design-map.js":{"maxDuration":30}},"headers":[{"source":"/sw.js","headers":[{"key":"Cache-Control","value":"no-cache"},{"key":"Service-Worker-Allowed","value":"/"}]},{"source":"/manifest.webmanifest","headers":[{"key":"Content-Type","value":"application/manifest+json"}]}]}
+{
+  "regions": [
+    "icn1"
+  ],
+  "buildCommand": "node scripts/build-vercel.mjs",
+  "outputDirectory": "public",
+  "functions": {
+    "api/design-map.js": {
+      "maxDuration": 30
+    },
+    "api/cad-check.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{web/**,public/**,server/**,tests/**,docs/**,node_modules/**}"
+    }
+  },
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        }
+      ]
+    }
+  ]
+}
