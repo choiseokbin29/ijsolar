@@ -11,7 +11,8 @@ class handler(BaseHTTPRequestHandler):
             import OCP
             from cad_kernel.service import run
             self.reply(200,{'ready':True,'engine':'OpenCASCADE/OCP','version':getattr(OCP,'__version__','unknown'),'max_parts':32,'units':'mm'})
-        except ImportError:
+        except ImportError as e:
+            print('CAD import failed:', type(e).__name__, str(e), flush=True)
             self.reply(503,{'ready':False,'error':'CAD engine unavailable'})
     def do_POST(self):
         try:

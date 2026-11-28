@@ -9,7 +9,7 @@ if(planner){
  <p id="cadCoverage">설계를 생성하면 부재 수가 표시됩니다.</p>
  <button type="button" id="cadCurrent">현재 설계 부재 범위 검사</button>
  <label>조립 좌표를 유지한 STEP 부품 (2~8파일, 합계3MB 이하)<input id="cadSteps" type="file" accept=".step,.stp" multiple></label><button type="button" id="cadStepRun">STEP 솔리드 간섭 검사</button>
- <div class="struct-fields"><label>형상 계산 허용오차 mm<input id="cadTolerance" type="number" min="0.000001" max="0.1" step="0.001" value="0.001"></label><label>요구 최소 부품 간격 mm<input id="cadClearance" type="number" min="0" max="100" step="0.1" value="1"></label></div>
+ <div class="struct-fields"><label>형상 계산 허용오차 mm<input id="cadTolerance" type="number" min="0.000001" max="0.1" step="0.000001" value="0.001"></label><label>요구 최소 부품 간격 mm<input id="cadClearance" type="number" min="0" max="100" step="0.1" value="1"></label></div>
  <details><summary>제작공차 입력 · 지름·위치 최악 조건</summary><p>아래 값은 수정 가능한 입력 예시입니다. 도면·실측의 허용치로 바꾸세요. 위치오차는 두 축 사이의 최대 상대 반경방향 오차입니다. 형상오차·축 기울기·변형은 제외합니다.</p>
  <label><input id="cadFitOn" type="checkbox" checked>구멍·볼트 조립 여유 계산</label><div class="struct-fields">
  <label>구멍 최소지름 mm<input id="cadHoleMin" type="number" step="0.01" min="0" value="13.8"></label><label>구멍 최대지름 mm<input id="cadHoleMax" type="number" step="0.01" min="0" value="14.2"></label>
