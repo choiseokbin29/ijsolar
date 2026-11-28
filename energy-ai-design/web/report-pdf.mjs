@@ -1,4 +1,4 @@
-function encodePdf(images, width, height) {
+export function encodePdf(images, width, height) {
   const encoder = new TextEncoder();
   const chunks = [];
   const offsets = [0];

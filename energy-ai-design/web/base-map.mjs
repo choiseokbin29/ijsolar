@@ -541,6 +541,23 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   const inImage=event=>{const b=viewport.getBoundingClientRect();return event.clientX>=b.left&&event.clientX<=b.right&&event.clientY>=b.top&&event.clientY<=b.bottom};
   const mapControl=target=>!!target.closest?.('button,input,select,textarea,label,summary,a,#baseMapControls,#mapOptions');
   function cancelMapGesture(){roofDrag=null;pan=null;pinch=null;for(const id of pointers.keys())if(viewport.hasPointerCapture?.(id))viewport.releasePointerCapture(id);pointers.clear();}
+  viewport.tabIndex=0;
+  viewport.setAttribute('aria-label','설계 지도. 드래그로 이동, 휠 또는 더하기 빼기 키로 확대 축소, 방향키로 이동');
+  viewport.addEventListener('wheel',event=>{
+    if(mapControl(event.target))return;
+    event.preventDefault();cancelMapGesture();
+    const box=viewport.getBoundingClientRect(),x=event.clientX-box.left-viewport.clientLeft-viewport.clientWidth/2,y=event.clientY-box.top-viewport.clientTop-viewport.clientHeight/2;
+    const size=256*2**zoom,anchor=[center[0]+x/size,center[1]+y/size];
+    const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?viewport.clientHeight:1);
+    zoom=clampZoom(zoom-Math.max(-1,Math.min(1,delta*0.003)));
+    const nextSize=256*2**zoom;center=[anchor[0]-x/nextSize,anchor[1]-y/nextSize];draw();
+  },{passive:false});
+  viewport.addEventListener('keydown',event=>{
+    if(event.target!==viewport)return;
+    const moves={ArrowLeft:[-60,0],ArrowRight:[60,0],ArrowUp:[0,-60],ArrowDown:[0,60]};
+    if(moves[event.key]){event.preventDefault();cancelMapGesture();const size=256*2**zoom,[x,y]=moves[event.key];center=[center[0]+x/size,center[1]+y/size];draw()}
+    else if(['+','=','-'].includes(event.key)){event.preventDefault();cancelMapGesture();zoom=clampZoom(zoom+(event.key==='-'?-0.5:0.5));draw()}
+  });
   document.addEventListener('pointerdown',event=>{if(!viewport.contains(event.target)||mapControl(event.target))cancelMapGesture();},true);
   window.addEventListener('blur',cancelMapGesture);
   window.addEventListener('scroll',cancelMapGesture,{passive:true});

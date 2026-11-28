@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
 <link rel="apple-touch-icon" href="/icon-192.png?v=energyai1">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#edf3f1;color:#16352e;font:16px system-ui,sans-serif}main{max-width:900px;margin:auto;padding:28px 16px}section{background:white;border:1px solid #cbdad5;border-radius:14px;padding:18px;margin-block:16px}h1{margin:0}label{display:block;font-weight:650;margin-bottom:8px}.controls{display:flex;gap:8px;flex-wrap:wrap}input,button{padding:10px 12px;border-radius:8px;border:1px solid #8ba79d;font:inherit;max-width:100%}input[type=search]{flex:1;min-width:190px}button{background:#145c4a;color:white;cursor:pointer}button,input[type=search]{min-height:46px}button:disabled{opacity:.55}svg{display:block;width:100%;height:300px;background:#f1f7f4;border-radius:8px}small{color:#425e54}table{border-collapse:collapse;width:100%}td,th{padding:7px;text-align:left;border-bottom:1px solid #d9e4df}#status{min-height:1.4em}#file{margin-block:12px}[hidden]{display:none}
+*{box-sizing:border-box}body{margin:0;background:#edf3f1;color:#16352e;font:16px system-ui,sans-serif}main{max-width:1600px;margin:auto;padding:28px 16px}section{background:white;border:1px solid #cbdad5;border-radius:14px;padding:18px;margin-block:16px}h1{margin:0}label{display:block;font-weight:650;margin-bottom:8px}.controls{display:flex;gap:8px;flex-wrap:wrap}input,button{padding:10px 12px;border-radius:8px;border:1px solid #8ba79d;font:inherit;max-width:100%}input[type=search]{flex:1;min-width:190px}button{background:#145c4a;color:white;cursor:pointer}button,input[type=search]{min-height:46px}button:disabled{opacity:.55}svg{display:block;width:100%;height:300px;background:#f1f7f4;border-radius:8px}small{color:#425e54}table{border-collapse:collapse;width:100%}td,th{padding:7px;text-align:left;border-bottom:1px solid #d9e4df}#status{min-height:1.4em}#file{margin-block:12px}[hidden]{display:none}
 svg{touch-action:manipulation}textarea{width:100%;min-height:90px;font:inherit}summary{cursor:pointer;margin-block:12px}.work{display:flex;gap:8px;flex-wrap:wrap;margin-block:12px}.table-wrap{overflow:auto}.mark{paint-order:stroke;stroke:white;stroke-width:.35px}.point-button{background:white;color:#145c4a;padding:5px 8px}#map:focus{outline:2px solid #145c4a}
 #coordinateTable > summary{background:#fff0ef;color:#a01b1b;border:1px solid #e3aaa6;border-radius:.45rem;padding:.55rem .7rem;font-weight:700}
 #coordinateTable th:nth-child(2),#coordinateTable th:nth-child(3),#coords td:nth-child(2),#coords td:nth-child(3){color:#a01b1b;font-weight:700}
@@ -121,12 +121,13 @@ body.proposal-mode main>section:not(#solarProposal):not(#lookupPanel):not(#parce
 #workspaceTabs{gap:5px}
 </style>
 <main>
+
 <header class="brand">
 <img src="/icon-192.png?v=energyai1" width="52" height="52" alt="">
-<div><h1>에너지설계</h1><a href="/module.html" style="color:inherit;font-size:13px">패널·C형강 상세설계</a><small>토지·건물 기반 태양광 설계</small></div>
+<div><h1>에너지설계</h1><a href="/module.html" style="color:inherit;font-size:13px">패널·C형강 상세설계</a><a href="/solar-five-models/index.html" style="color:inherit;font-size:13px">구조물 5종 모델</a><small>토지·건물 기반 태양광 설계</small></div>
 </header><nav id="workspaceTabs" aria-label="작업 화면"><button id="showBoundary" type="button" aria-pressed="true">내 땅 설계</button></nav>
 <section id="lookupPanel">
-<form id="search"><label for="query">도로명 또는 지번 주소</label><div class="controls"><input id="query" type="search" required maxlength="120" placeholder="예: 죽화로 324-37 또는 화곡리 923-4"><button type="submit">주소 검색</button><button type="button" id="clearLookup">조회 초기화</button></div></form>
+<form id="search"><label for="query">도로명 또는 지번 주소</label><div class="controls"><input id="query" type="search" required maxlength="120" placeholder="예: 죽화로 324-37 또는 화곡리 923-4"><button type="submit" id="naverAddressSearch">네이버 검색</button><button type="submit" id="parcelAddressSearch">필지·설계 조회</button><button type="button" id="clearLookup">조회 초기화</button></div></form>
 <p id="addressStatus" role="status" hidden></p>
 
 <p id="status" role="status">도로명주소 또는 지번주소를 입력하세요. 검색 결과에 신주소와 구주소를 함께 표시합니다.</p>
@@ -225,6 +226,7 @@ body.proposal-mode main>section:not(#solarProposal):not(#lookupPanel):not(#parce
 import {layoutReport} from '/layout-report.mjs';
 import { attachBaseMap } from '/base-map.mjs?v=api-first1';
 import { makeGrid, contains } from '/grid.mjs';
+import { proposalPdf } from '/proposal-pdf.mjs';
 import { reportPdf } from '/report-pdf.mjs';
 import { boundaryMeasurements, sectionRows, reportTable } from '/report.mjs';
 import { locate, boundary, directParcelNumber, boundaryByNumber, request, resolveSite } from '/parcel.mjs';
@@ -267,7 +269,10 @@ const {update:updateBaseMap, reportMaps} = attachBaseMap({
   gpsStatus:byId('baseMapGpsStatus'),precision:byId('baseMapPrecision'),precisionStatus:byId('baseMapPrecisionStatus'),colors:parcelColors
 });
 
-window.addEventListener('solar-layout-report',async({detail})=>{const reportWindow=window.open('','_blank');if(!reportWindow){byId('stepStatus').textContent='보고서 창을 열 수 없습니다. 이 사이트의 팝업을 허용한 뒤 다시 눌러주세요.';return}reportWindow.document.write('<p>위성사진 배치 보고서를 준비합니다…</p>');try{const maps=await reportMaps({proposal:true});reportWindow.document.open();reportWindow.document.write(layoutReport({...detail,image:maps?.work||''}));reportWindow.document.close();}catch(error){reportWindow.document.body.textContent='보고서 생성 실패: '+error.message;}});
+let proposalUrl=null,proposalStructure=null,proposalRevision=0;
+window.addEventListener('proposal-structure-result',e=>{proposalStructure=e.detail});
+window.addEventListener('solar-layout',()=>{proposalRevision++;const links=byId('proposalDownloadLinks');if(links)links.replaceChildren();if(proposalUrl){URL.revokeObjectURL(proposalUrl);proposalUrl=null;}});
+window.addEventListener('solar-layout-report',async({detail})=>{const button=byId('customerProposalMake'),status=byId('proposalDownloadStatus'),links=byId('proposalDownloadLinks');button.disabled=true;status.textContent='배치도와 PDF를 만드는 중입니다…';try{const revision=proposalRevision;const {requireCurrentDesign}=await import('/design-state.mjs');detail={...detail,layout:requireCurrentDesign(detail.layout)};const maps=await reportMaps({proposal:true});status.textContent='배치도 준비 완료 · 도면을 PDF로 변환하는 중입니다…';proposalStructure=null;if(detail.layout.structure)window.dispatchEvent(new Event('proposal-structure-request'));const html=layoutReport({...detail,image:maps?.work||'',structureViews:proposalStructure});const pdf=await proposalPdf(html);if(revision!==proposalRevision)throw Error('배치가 변경됐습니다. PDF를 다시 만들어 주세요.');if(proposalUrl)URL.revokeObjectURL(proposalUrl);proposalUrl=URL.createObjectURL(pdf);const a=document.createElement('a');a.href=proposalUrl;a.download='자이온솔라_고객제안서_'+String(detail.address||'태양광').replace(/[\\/:*?"<>|]/g,'_')+'.pdf';a.textContent='고객 제안서 PDF 다운로드';a.style.cssText='display:block;background:#145c4a;color:white;padding:16px;border-radius:10px;text-align:center;font-weight:bold;margin:12px 0';const open=document.createElement('a');open.href=proposalUrl;open.target='_blank';open.rel='noopener';open.textContent='PDF 열어서 저장';open.style.cssText='display:block;padding:12px;text-align:center';links.replaceChildren(a,open);if(navigator.canShare?.({files:[new File([pdf],a.download,{type:'application/pdf'})]})){const share=document.createElement('button');share.type='button';share.textContent='휴대폰 파일 저장 · 공유';share.onclick=async()=>{try{await navigator.share({files:[new File([pdf],a.download,{type:'application/pdf'})]})}catch(e){if(e.name!=='AbortError')status.textContent='공유 실패 · PDF 다운로드 또는 열어서 저장을 이용하세요.'}};links.append(share)}status.textContent='PDF 준비 완료 · PDF 다운로드 또는 열어서 저장을 누르세요.';}catch(error){status.textContent='PDF 생성 실패 · '+error.message;}finally{button.disabled=false;}});
 window.addEventListener('solar-photo-export',async({detail})=>{const status=byId('pvStats');try{status.textContent='위성사진 배치도를 생성하고 있습니다…';byId('baseMapType').value='Satellite';byId('baseMapType').dispatchEvent(new Event('change'));const maps=await reportMaps();if(!maps?.work)throw Error('배경지도를 불러온 뒤 다시 저장하세요.');const a=document.createElement('a');a.href=maps.work;a.download='태양광_'+(detail.mode==='roof'?'건물형':'토지형')+'_'+detail.count+'장.jpg';a.click();status.textContent='위성사진 배치도 다운로드를 요청했습니다. '+detail.count+'장 · '+detail.kw.toFixed(2)+'kW';}catch(e){status.textContent=e.message;}});
 
 function recordParcel(data) {
@@ -469,9 +474,10 @@ byId('map').onclick = event => {
   if (polygons.some(polygon => contains(polygon,x,-y))) addMark(x,-y,'사용자 작업점');
   else byId('pointStatus').textContent = '필지 안쪽을 눌러주세요.';
 };
-function render(data) {
+window.addEventListener('project-restored',({detail})=>render(detail.data,true));
+function render(data,restoring=false) {
   current = data;
-  window.dispatchEvent(new CustomEvent("parcel-plan", {detail:data}));
+  if(!restoring)window.dispatchEvent(new CustomEvent("parcel-plan", {detail:data}));
   byId('testWarning').hidden = data.testData !== true;
   marks = Array.isArray(data.marks) && data.marks.every(m => typeof m.id === 'string' && typeof m.kind === 'string' && Number.isFinite(m.x) && Number.isFinite(m.y)) ? data.marks : [];
   polygons = data.features.flatMap(({ geometry }) => geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates);
@@ -850,6 +856,12 @@ byId('makeReport').onclick = async () => {
 </script>
 
 <script type="module" src="/pv-design.mjs?v=api-first1"></script>
+<script type="module" src="/device-workspace.mjs"></script>
+<script type="module" src="/unified-workspace.mjs"></script>
+<script type="module" src="/solar-study.mjs"></script>
+<script type="module" src="/desktop-studio.mjs"></script>
+<script type="module" src="/file-preview.mjs"></script>
+<script type="module" src="/naver-address-search.mjs"></script>
 
 </html>
 

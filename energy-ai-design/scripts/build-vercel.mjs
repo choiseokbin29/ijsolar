@@ -1,5 +1,11 @@
 import fs from 'node:fs';
-fs.rmSync('public',{recursive:true,force:true});fs.mkdirSync('public');
-for(const file of fs.readdirSync('web'))if(file.endsWith('.mjs')||['index.html','install.js','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','favicon.png'].includes(file))fs.copyFileSync('web/'+file,'public/'+file);
-const index=fs.readFileSync('public/index.html','utf8').replace('href="/module.html"','href="https://energy-ai-module-design.spry-hill-0665.chatgpt.site/module.html"');fs.writeFileSync('public/index.html',index);
-console.log('Built focused installable Energy AI design app');
+fs.rmSync('public',{recursive:true,force:true});
+fs.cpSync('web','public',{recursive:true});
+fs.copyFileSync('server/shared-structure/skp-wasm.ts','public/solar-five-models/skp-wasm.mjs');
+for(const file of ['index.html','file-preview.mjs','desktop-studio.mjs','vendor/pdf-lib/pdf-lib.min.js','solar-five-models/download-bundle.mjs','solar-five-models/skp-wasm.mjs']) {
+ if(!fs.existsSync('public/'+file)) throw Error('Missing deployment asset: '+file);
+}
+console.log('Built Energy AI workspace with DXF/SKP preview and export assets');
+
+fs.mkdirSync('public/models',{recursive:true});
+fs.writeFileSync('public/models/index.html','<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/solar-five-models/index.html"><a href="/solar-five-models/index.html">구조물 5종 모델 열기</a>');

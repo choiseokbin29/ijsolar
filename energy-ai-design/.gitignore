@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+dist/
+
+public/
+.vercel/
+
+server/skp-writer/target/
+server/shared-structure/local-test.ts
+
+web/solar-five-models/skp-wasm.mjs

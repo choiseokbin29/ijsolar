@@ -4,5 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-vercel.mjs"
+  },
+  "dependencies": {
+    "@tarikjabiri/dxf": "2.10.1",
+    "pdf-lib": "1.17.1"
   }
 }
