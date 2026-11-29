@@ -4,6 +4,8 @@ import json
 class handler(BaseHTTPRequestHandler):
     def reply(self,status,data):
         raw=json.dumps(data,ensure_ascii=False,allow_nan=False).encode('utf-8')
+        if len(raw)>4_000_000:
+            status=422;raw=json.dumps({'error':'Result is too large; reduce model length.'}).encode()
         self.send_response(status);self.send_header('Content-Type','application/json; charset=utf-8')
         self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(raw)
     def do_GET(self):
