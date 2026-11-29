@@ -11,7 +11,7 @@ export function connectionFigure(j,cad,explode=0){
  }
  if(!faces.length)throw Error('CAD 형상 이미지가 없습니다.');
  const pts=faces.flatMap(f=>f.a),min=[0,1].map(i=>Math.min(...pts.map(p=>p[i]))),max=[0,1].map(i=>Math.max(...pts.map(p=>p[i]))),scale=Math.min(830/Math.max(1,max[0]-min[0]),380/Math.max(1,max[1]-min[1])),xy=p=>[500+(p[0]-(min[0]+max[0])/2)*scale,240+(p[1]-(min[1]+max[1])/2)*scale];
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470"><rect width="1000" height="470" fill="white"/>${faces.sort((a,b)=>b.depth-a.depth).map(f=>`<polygon points="${f.a.map(p=>xy(p).join(',')).join(' ')}" fill="${f.color}" stroke="#34515a" stroke-width=".3"/>`).join('')}<text x="25" y="25" font-size="17" fill="#173d36">${esc(j.id)} / ${explode?'분해도 (부품 이동 표시)':'조립도'} / CAD 실가공 구멍 모델</text></svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470"><rect width="1000" height="470" fill="white"/>${faces.sort((a,b)=>b.depth-a.depth).map(f=>`<polygon points="${f.a.map(p=>xy(p).join(',')).join(' ')}" fill="${f.color}" stroke="${f.color}" stroke-width=".15"/>`).join('')}<text x="25" y="25" font-size="17" fill="#173d36">${esc(j.id)} / ${explode?'분해도 (부품 이동 표시)':'조립도'} / CAD 실가공 구멍 모델</text></svg>`;
 }
 export async function proposalConnections(layout,onProgress=()=>{}){
  const model=buildConnections(layout),samples=[];
