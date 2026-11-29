@@ -1,6 +1,6 @@
 // Parametric fabricated bracket inputs, in mm. Product certification and strength are separate.
 export const sectionCatalog={post:['각관 100 × 100 × 2.8T','각관 150 × 150 × 2.8T','각관 200 × 200 × 2.8T'],base:['각관 100 × 100 × 2.8T','각관 100 × 50 × 2.8T','각관 60 × 30 × 2.8T'],rail:['C-75 × 45 × 15 × 2.8T','C-60 × 30 × 10 × 2.8T']};
-export const connectorCatalog={connectorJ1:[['socket','U형 소켓·양측판 브래킷 (자동 치수)'],['cleat','기존 용접 측판']],connectorJ4:[['socket-l','L형 각관 감싸기 조인트'],['socket-t','T형 각관 감싸기 조인트'],['angle','L형 브래킷'],['cover','T형 상부 연결판'],['weld','끝단 용접']],foundationMode:[['auto','기부판·앵커 자동 치수 (입력안)'],['none','기부 생성 안 함']]};
+export const connectorCatalog={connectorJ1:[['socket','U형 소켓·양측판 브래킷 (자동 치수)'],['cleat','기존 용접 측판']],connectorJ2:[['through','각관 관통 볼트·하부 받침판'],['angle','C형강 웹–각관 앵글 브래킷']],connectorJ4:[['socket-l','L형 각관 감싸기 조인트'],['socket-t','T형 각관 감싸기 조인트'],['angle','L형 브래킷'],['cover','T형 상부 연결판'],['weld','끝단 용접']],foundationMode:[['auto','기부판·앵커 자동 치수 (입력안)'],['none','기부 생성 안 함']]};
 export function bracketFactory({plate,boltSet,clipped,newJoint,numbers,add,mul,sub,norm}){
  const span=p=>norm(sub(p.b_mm,p.a_mm));
  const sleeve=(j,id,q,axis,L,h)=>j.parts.push({id:j.id+id,kind:'sleeve',label:'각관 압궤방지 슬리브',primitive:'cylinder',a_mm:add(q,mul(axis,-L/2)),b_mm:add(q,mul(axis,L/2)),diameter_mm:h+4,inner_mm:h});

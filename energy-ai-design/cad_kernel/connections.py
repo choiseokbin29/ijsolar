@@ -33,6 +33,19 @@ def cut(shape,cutter):
 def primitive(p):
     a=vector(p['a_mm'],'part a');b=vector(p['b_mm'],'part b');n,u,v,L=frame(a,b)
     if p.get('section'):return member_shape(p)
+    if p.get('primitive')=='profile':
+        pu=vector(p.get('profile_u'),'profile u');pv=vector(p.get('profile_v'),'profile v');points=p.get('profile_mm')
+        if not isinstance(points,list) or not 3<=len(points)<=24:raise ValueError('Profile requires 3..24 vertices')
+        dot=lambda x,y:sum(x[i]*y[i] for i in range(3))
+        if any(abs(x)>1e-6 for x in [math.hypot(*pu)-1,math.hypot(*pv)-1,dot(pu,pv),dot(pu,n),dot(pv,n)]):raise ValueError('Profile axes must be orthonormal to extrusion')
+        poly=BRepBuilderAPI_MakePolygon()
+        for point in points:
+            if not isinstance(point,list) or len(point)!=2:raise ValueError('Profile vertex requires xy')
+            x=number(point[0],'profile x',-1000,1000);y=number(point[1],'profile y',-1000,1000)
+            poly.Add(gp_Pnt(*add(a,add(mul(pu,x),mul(pv,y)))))
+        poly.Close();face=BRepBuilderAPI_MakeFace(poly.Wire())
+        if not face.IsDone():raise ValueError('Invalid profile face')
+        return valid_solid(BRepPrimAPI_MakePrism(face.Face(),gp_Vec(*sub(b,a))).Shape())
     kind=p.get('primitive')
     if kind=='cylinder':s=cyl(a,b,number(p['diameter_mm'],'diameter',.1,500))
     else:

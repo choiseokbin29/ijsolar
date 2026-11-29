@@ -1,3 +1,4 @@
+import {mountingOutlineSegments} from '../connection-preview.mjs';
 import {structurePlan} from './structure-plan.mjs';
 export const models=[
  {id:'single',name:'일체형',axis:'depth',tiers:1},
@@ -18,7 +19,7 @@ export function buildModel(id,p={}){
  const result=structurePlan(roof,{width:v.moduleWidth/1000,length:v.moduleLength/1000,gap:v.gap/1000,setback:v.setback,watts:v.watts},{axis:model.axis,tiers,panelAzimuth:v.azimuth,panelTilt:v.tilt,frontHeight:v.height,reserveShadow:v.shadow,reverse:v.reverse,postSpacing:v.postSpacing,baseSpacing:v.baseSpacing,railSpacing:v.railSpacing});
  return {...result,template:{...model,tiers,name:`${model.axis==='width'?'장변 방향 반복':'장변 직각 방향 반복'} · ${tiers}단`},parameters:{...v,tiers}};
 }
-export function segments(r){const s=r.structure,out=[];const ring=(p,layer)=>p.forEach((a,i)=>out.push({a,b:p[(i+1)%p.length],layer}));ring(s.roof,'BUILDING');ring(s.inset||[],'SETBACK');for(const m of s.posts)out.push({...m,layer:'POST'});for(const m of s.members)out.push({...m,layer:m.kind.toUpperCase()});for(const p of r.panels)ring(p.points3,'PANEL');return out;}
+export function segments(r){const s=r.structure,out=[];const ring=(p,layer)=>p.forEach((a,i)=>out.push({a,b:p[(i+1)%p.length],layer}));ring(s.roof,'BUILDING');ring(s.inset||[],'SETBACK');for(const m of s.posts)out.push({...m,layer:'POST'});for(const m of s.members)out.push({...m,layer:m.kind.toUpperCase()});for(const p of r.panels)ring(p.points3,'PANEL');out.push(...mountingOutlineSegments(r));return out;}
 export function dxf(r){
  const pairs=[0,'SECTION',2,'HEADER',9,'$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES'];
  for(const {a,b,layer} of segments(r)){pairs.push(0,'LINE',8,layer);for(const [base,p]of [[10,a],[11,b]])for(let j=0;j<3;j++)pairs.push(base+j*10,(p[j]||0)*1000);}
@@ -27,5 +28,5 @@ export function dxf(r){
 export function sketchupRuby(r){
  // SketchUp API uses inches internally. Source geometry is in metres.
  const lines=segments(r).map(({a,b,layer})=>`g=groups[${JSON.stringify(layer)}]; g.entities.add_line([${a.map(x=>x*1000).join(',')}].map{|v| v.mm},[${b.map(x=>x*1000).join(',')}].map{|v| v.mm})`);
- return `# Solar parametric model: run in SketchUp Ruby Console via load(path)\nmodel=Sketchup.active_model\nmodel.start_operation('Solar model', true)\nbegin\nroot=model.active_entities.add_group\nroot.name='Solar ${r.template.id}'\ngroups={}\n%w[BUILDING SETBACK POST BASE RAIL PANEL].each{|name| groups[name]=root.entities.add_group; groups[name].name=name}\n${lines.join('\n')}\nmodel.commit_operation\nrescue => e\nmodel.abort_operation\nraise e\nend\n`;
+ return `# Solar parametric model: run in SketchUp Ruby Console via load(path)\nmodel=Sketchup.active_model\nmodel.start_operation('Solar model', true)\nbegin\nroot=model.active_entities.add_group\nroot.name='Solar ${r.template.id}'\ngroups={}\n%w[BUILDING SETBACK POST BASE RAIL BRACE PANEL END_CLAMP MID_CLAMP ANGLE_BRACKET].each{|name| groups[name]=root.entities.add_group; groups[name].name=name}\n${lines.join('\n')}\nmodel.commit_operation\nrescue => e\nmodel.abort_operation\nraise e\nend\n`;
 }

@@ -4,7 +4,7 @@ export function memberSchedule(r){const s=r.structure,out=[];for(const [kind,src
 export function memberDetailSvg(r){const s=r.structure,b=s.blocks[0],c=s.cfg,L=Number(r.parameters.moduleLength),W=Number(r.parameters.moduleWidth),o=Number(c.railOffset),tilt=Number(c.panelTilt)*Math.PI/180,scale=450/L,x0=130,y0=300;
 const xy=(a,z)=>[x0+a*scale,y0-z*scale],line=(a,b,color='#153f39',sw=2)=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${color}" stroke-width="${sw}"/>`,t=(x,y,str,size=15)=>`<text x="${x}" y="${y}" font-size="${size}" fill="#193f39">${esc(str)}</text>`;
 let out=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" role="img" aria-label="패널 기준 부재·체결 위치 상세"><rect width="1000" height="650" fill="white"/>`;
-out+=t(25,28,'패널 → 체결 위치 → C형강 → 베이스 → 앞·뒤 기둥',22)+t(25,56,`${W} × ${L}mm / ${c.fasteningMode==='clamp'?'클램프 위치 입력안':'볼트 구멍 위치 가정'} / ${o*100}% · ${(1-o)*100}% / 패널 ${c.panelTilt}°`,16);
+out+=t(25,28,'패널 → 체결 위치 → C형강 → 베이스 → 앞·뒤 기둥',22)+t(25,56,`${W} × ${L}mm / ${c.fasteningMode==='clamp'?'엔드·미드 클램프 자동 배치':'볼트 구멍 위치 가정'} / ${o*100}% · ${(1-o)*100}% / 패널 ${c.panelTilt}°`,16);
 const zBase=Number(c.baseDepth)*1000,zRail=Number(c.railDepth)*1000,front=Number(b.frontPost)*1000;const pt=d=>xy(d*Math.cos(tilt),front+zBase+zRail+d*Math.sin(tilt));out+=line(pt(0),pt(L),'#3888b5',8);
 const ba=d=>xy(d*Math.cos(tilt),front+zBase/2+d*Math.sin(tilt));out+=line(ba(0),ba(L),'#c88737',14);
 for(const a of [0,L]){const p=ba(a);out+=line([p[0],y0],[p[0],p[1]+zBase/2*scale],'#758493',14)}
@@ -14,6 +14,6 @@ out+=t(25,347,'평면 지지 관계 · 패널 두 장과 그 아래 C형강',19)
 const top=380,pw=190,ph=190,gap=Number(r.parameters.gap||20),start=130;for(let i=0;i<2;i++)out+=`<rect x="${start+i*(pw+8)}" y="${top}" width="${pw}" height="${ph}" fill="#eaf4fa" stroke="#387a9b"/>`;
 for(const ratio of [o,1-o])out+=line([100,top+ph*ratio],[560,top+ph*ratio],'#168f88',7);
 for(const x of [110,550])out+=line([x,top-10],[x,top+ph+10],'#c88737',8);
-out+=t(650,399,`패널 간격 ${gap}mm`,15)+t(650,432,'C형강은 여러 패널을 가로질러 지지',15)+t(650,464,'베이스는 앞·뒤 기둥을 연결',15)+t(650,496,c.baseFrame?'앞·뒤 가로 연결재로 베이스 격자 구성':'베이스 가로 연결재 미적용',15)+t(25,617,'관계도는 이해용 개략 확대입니다. 구멍·클램프 위치는 제품 도면 확인 전 가정이며 체결 부속 상세는 미확정입니다.',13);
+out+=t(650,399,`패널 간격 ${gap}mm`,15)+t(650,432,'C형강은 여러 패널을 가로질러 지지',15)+t(650,464,'베이스는 앞·뒤 기둥을 연결',15)+t(650,496,c.baseFrame?'앞·뒤 가로 연결재로 베이스 격자 구성':'베이스 가로 연결재 미적용',15)+t(25,617,'관계도는 이해용 개략 확대입니다. 제품 허용 체결구역은 미확정입니다. 실제 생성 연결부·치수·수량은 체결부 작업실에서 확인하세요.',13);
 return out+'</svg>';}
 export function memberDetailHtml(r){const rows=memberSchedule(r),groups=new Map();for(const x of rows){const key=[x.kind,x.tier,x.position,x.section,x.length_mm].join('|');const g=groups.get(key)||{...x,count:0};g.count++;groups.set(key,g)}return `<section id="panelMemberDetails"><h3>패널 기준 부재·체결 상세</h3><p>규격·두께·개별 중심선 길이·수량·총길이를 연동합니다. 연속 부재의 표시 길이는 절단 발주 길이가 아닙니다. 이음·절단 여유는 별도입니다.</p>${memberDetailSvg(r)}<table><thead><tr><th>단·부재</th><th>위치</th><th>규격</th><th>T mm</th><th>개별 길이 mm</th><th>수량</th><th>총 m</th></tr></thead><tbody>${[...groups.values()].map(x=>`<tr><td>${x.tier}단 ${x.kind}</td><td>${x.position}</td><td>${esc(x.section)}</td><td>${x.thickness}</td><td>${x.length_mm}</td><td>${x.count}</td><td>${(x.length_mm*x.count/1000).toFixed(3)}</td></tr>`).join('')}</tbody></table></section>`;}
