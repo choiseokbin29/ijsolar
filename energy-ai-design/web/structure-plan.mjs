@@ -19,6 +19,21 @@ function frontAnchor(poly,width,depth,setback,all=false){
  }
  return all?feasible:feasible.sort((a,b)=>a[1]-b[1]||a[0]-b[0])[0]||null;
 }
+// Search actual-edge contact candidates for concave outlines and holes. Every
+// returned rectangle is independently checked against the unchanged polygon.
+function containedAnchor(poly,holes,width,depth,setback){
+ const boundary=[...([poly,...holes].map(r=>r[0].every((v,i)=>v===r.at(-1)[i])?r:[...r,r[0]]))];
+ const fast=frontAnchor(poly,width,depth,setback);
+ if(fast&&fits(boundary,[...fast,width,depth],setback))return fast;
+ const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs)+setback,right=Math.max(...xs)-setback-width,bottom=Math.min(...ys)+setback,top=Math.max(...ys)-setback-depth;
+ if(right<left-1e-7||top<bottom-1e-7)return null;
+ const lines=[[1,0,left],[1,0,right],[0,1,bottom],[0,1,top]],candidates=[];
+ for(const ring of boundary){const area=ring.slice(0,-1).reduce((sum,p,i)=>sum+p[0]*ring[i+1][1]-ring[i+1][0]*p[1],0),sign=Math.sign(area);for(let i=1;i<ring.length;i++){const p=ring[i-1],q=ring[i],dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy);if(len<1e-9)continue;const a=-sign*dy/len,b=sign*dx/len;for(const side of [1,-1])lines.push([a,b,a*p[0]+b*p[1]+side*setback-Math.min(0,a*width)-Math.min(0,b*depth)]);}}
+ for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++){const [a,b,c]=lines[i],[d,e,f]=lines[j],det=a*e-b*d;if(Math.abs(det)<1e-9)continue;const x=(c*e-b*f)/det,y=(a*f-c*d)/det;if(x>=left-1e-7&&x<=right+1e-7&&y>=bottom-1e-7&&y<=top+1e-7)candidates.push([x,y]);}
+ candidates.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+ for(const point of candidates)if(fits(boundary,[...point,width,depth],setback))return point;
+ return null;
+}
 function finite(name,value,min,max){const n=Number(value);if(!Number.isFinite(n)||n<min||n>max)throw Error(`${name}: ${min}~${max} 범위로 입력하세요.`);return n;}
 export const defaultStructure={enabled:true,reserveShadow:false,steelDensity:7850,steelPriceKg:2000,boltUnitPrice:1000,maxPostHeight:0,maxMaterialLength:0,kernelToleranceMm:0.001,fabricationClearanceMm:1,solidMembers:false,jointSolids:false,memberRoll:0,plateWidth:220,plateLength:220,plateThickness:10,boltDiameter:12,boltLength:60,boltEdge:30,holeDiameter:14,weldSize:4,elevation:0,autoMembers:true,railOffset:.25,tiers:2,axis:'depth',reverse:false,panelTilt:15,roofTilt:0,frontHeight:.5,postSpacing:2.8,baseSpacing:3,railSpacing:1.2,minAisle:.1,opacity:.28,mode:'new',baseDepth:.075,railDepth:.075,baseSection:'C-100 × 50 × 20 × 2.3T',railSection:'C-75 × 45 × 15 × 2.3T',postSection:'각관 100 × 100 × 3.2T',braceSection:'각관 40 × 40 × 2.3T',useBrace:false};
 export function structurePlan(roof,options,settings={}){
@@ -40,8 +55,9 @@ export function structurePlan(roof,options,settings={}){
  const close=ring=>{const a=ring.map(p=>p.slice());if(a.length&&a[0].some((v,i)=>v!==a.at(-1)[i]))a.push(a[0].slice());return a};
  const holes=(roof.holes||[]).map(h=>close(h.map(p=>to([dot([p[0]-origin[0],p[1]-origin[1]],ex),dot([p[0]-origin[0],p[1]-origin[1]],ey)]))));
  const boundary=[close(local),...holes];let chosen;
- const initialCols=cols;
- const make=(rowCounts,packed=false)=>{const step=span/tiers,blocks=[],packedRows=Array.isArray(rowCounts)?rowCounts.reduce((a,b)=>a+b,0):rowCounts*tiers,totalWidth=cols*width+(cols-1)*gap,anchor=packed?frontAnchor(local,totalWidth,packedRows*ph+(packedRows-1)*gap,setback):null;if(packed&&!anchor)return null;let nextV=packed?anchor[1]:loV;for(let i=0;i<tiers;i++){
+ const initialCols=cols,anchorCache=new Map();
+ const packedAnchor=depth=>{const key=String(depth);if(anchorCache.has(key))return anchorCache.get(key);let point=null;for(let count=initialCols;count>=1;count--){point=containedAnchor(local,holes,count*width+(count-1)*gap,depth,setback);if(point)break;}anchorCache.set(key,point);return point;};
+ const make=(rowCounts,packed=false)=>{const step=span/tiers,blocks=[],packedRows=Array.isArray(rowCounts)?rowCounts.reduce((a,b)=>a+b,0):rowCounts*tiers,totalWidth=cols*width+(cols-1)*gap,anchor=packed?packedAnchor(packedRows*ph+(packedRows-1)*gap):null;if(packed&&!anchor)return null;let nextV=packed?anchor[1]:loV;for(let i=0;i<tiers;i++){
    const rows=Array.isArray(rowCounts)?rowCounts[i]:rowCounts,depth=rows*ph+(rows-1)*gap;
    const front=finite("단별 전면 높이",cfg.tierOverrides?.[i]?.frontHeight??defaultFront,0,10);
    const startV=packed?nextV:loV+i*step+(step-depth)/2;nextV=startV+depth+gap;
@@ -65,7 +81,7 @@ export function structurePlan(roof,options,settings={}){
  for(let i=0;i<blocks.length;i++)for(let j=0;j<blocks.length;j++)if(i!==j){if(cfg.reserveShadow&&polygonsOverlap(blocks[i].shadow,blocks[j].corners))return null;const a=blocks[i].rect,b=blocks[j].rect;if(cfg.reserveShadow&&i<j&&b[1]-(a[1]+a[3])<aisle-1e-7)return null;}
  return blocks;};
  // Maximise whole portrait rows while reserving roof-plane shadow clearance.
- if(cfg.reserveShadow){for(let rows=maxRows;rows>=1;rows--){const blocks=make(rows);if(blocks){chosen=blocks;break}}}else{for(let total=maxTotalRows;total>=tiers;total--){const rows=Array.from({length:tiers},(_,i)=>Math.floor(total/tiers)+(i<total%tiers?1:0)),blocks=make(rows,true);if(blocks){chosen=blocks;break}}}
+ if(cfg.reserveShadow){for(let rows=maxRows;rows>=1;rows--){const blocks=make(rows);if(blocks){chosen=blocks;break}}}else{let bestCount=0;for(let total=maxTotalRows;total>=tiers;total--){const rows=Array.from({length:tiers},(_,i)=>Math.floor(total/tiers)+(i<total%tiers?1:0)),blocks=make(rows,true);if(blocks){const count=blocks.reduce((n,b)=>n+b.panels.length,0);if(count>bestCount){chosen=blocks;bestCount=count;}if(bestCount===initialCols*maxTotalRows)break;}}}
  if(!chosen)throw Error('30° 남중 그림자·기둥 길이·경계를 만족하는 배치가 없습니다. 단 수, 앞기둥 높이 또는 각도를 낮추세요.');
  const railOffset=finite('C형강 지지 위치 비율',cfg.railOffset,.25,.30);
  const members=[],posts=[],panels=chosen.flatMap(b=>b.panels),stations=(start,len,pitch)=>{const count=Math.max(1,Math.ceil(len/pitch));return Array.from({length:count+1},(_,i)=>start+len*i/count)};
