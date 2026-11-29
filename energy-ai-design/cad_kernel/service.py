@@ -135,6 +135,9 @@ def run(data):
     if data.get('operation') == 'thread-model':
         from .thread_geometry import generate
         return generate(data)
+    if data.get('operation') == 'connection-model':
+        from .connections import generate
+        return generate(data)
     if data.get('operation') not in [None, 'inspect']:raise ValueError('Unsupported operation')
     tol=number(data.get('kernel_tolerance_mm', .001),'kernel tolerance', .000001,.1)
     clearance=number(data.get('required_clearance_mm',0),'required clearance',0,100)
