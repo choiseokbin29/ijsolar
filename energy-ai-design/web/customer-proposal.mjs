@@ -1,0 +1,33 @@
+import {layoutReport} from './layout-report.mjs';
+import {proposalArtifacts,svgPng} from './proposal-pdf.mjs';
+import {proposalConnections} from './proposal-connections.mjs';
+import {memberSchedule} from './member-details.mjs';
+import {connectionBom} from './connections.mjs';
+import {bundleFiles,makeZip} from './solar-five-models/download-bundle.mjs';
+const json=v=>new Blob([JSON.stringify(v,null,2)],{type:'application/json'}),csv=rows=>new Blob(['\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n')],{type:'text/csv'});
+const fromDataUrl=url=>{const [meta,b64]=url.split(',');return new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:meta.match(/data:([^;]+)/)?.[1]||'application/octet-stream'});};
+export async function customerProposal(detail,{image='',structureViews=null,onProgress=()=>{},assertCurrent=()=>{}}={}){
+ const r=detail.layout;if(r.mixed)throw Error('현재 접합 상세 출력은 단일 구역 기준입니다. 혼합 보기를 끄고 구역별로 출력하세요.');
+ assertCurrent();const connections=await proposalConnections(r,onProgress);assertCurrent();
+ const html=layoutReport({...detail,image,structureViews,connections}),artifacts=await proposalArtifacts(html,onProgress);assertCurrent();
+ const members=r.structure?memberSchedule(r):[],bom=connectionBom(connections.model),id='energy-proposal-'+new Date().toISOString().replace(/[:.]/g,'-');
+ const reference={schema:'energy-administrative-reference/1',schema_version:'energy-structure/1',source_app:'energy-design',report_id:id,address:detail.address,created_at:new Date().toISOString(),design_revision:r.designRevision,status:'현장 실측·구조 검토 전 입력안',units:{geometry:'m',connection_geometry:'mm',member_length:'mm',power:'kW'},site:detail.siteInfo,options:detail.options,dimensions:detail.dimensions,installationDimensions:detail.installationDimensions,payload:{design_snapshot:r,parameters:r.structure?.cfg||detail.options,quantity:{panels:r.panels.length,kw:r.kw,posts:r.structure?.posts.length||0},geometry:{panels:r.panels.map(p=>p.points3||p.points)}},members,accessories:bom,connections:connections.model,representativeCad:connections.samples.map(({joint,cad})=>({joint_id:joint.id,type:joint.type,scope:cad.scope,parts:cad.parts.map(({mesh,...p})=>p)})),pages:artifacts.pages.map((p,i)=>({page:i+1,title:p.title,path:`pages/page-${String(i+1).padStart(2,'0')}.jpg`,text:p.text})),unverified:['실측 지붕·기존 구조','풍·적설·앵커·구조 강도','볼트 등급·토크·용접 품질','전기 단선결선·배선·접지','관할 서식·서명·도장','행정서류 앱 자동 등록·필드 매핑']};
+ const entries=[{name:'customer_proposal.pdf',blob:artifacts.pdf},{name:'customer_proposal.html',blob:new Blob([html],{type:'text/html'})},{name:'administrative_reference.json',blob:json(reference)},{name:'project.json',blob:json(detail.project)},{name:'member_schedule.csv',blob:csv([['부재번호','부재','단','위치','규격','두께 mm','개별길이 mm'],...members.map(m=>[m.id,m.kind,m.tier,m.position,m.section,m.thickness,m.length_mm])])},{name:'accessories.csv',blob:csv([['부속','규격','수량','조건'],...bom.map(b=>[b.kind,b.spec,b.count,b.detail])])},{name:'page_contents.txt',blob:new Blob([artifacts.pages.map((p,i)=>`${i+1}. ${p.title}\n${p.text}`).join('\n\n')],{type:'text/plain'})}];
+ for(const [i,page]of artifacts.pages.entries())entries.push({name:`pages/page-${String(i+1).padStart(2,'0')}.jpg`,blob:new Blob([page.bytes],{type:'image/jpeg'})});
+ const doc=new DOMParser().parseFromString(html,'text/html');for(const [i,sheet]of [...doc.querySelectorAll('.sheet')].entries())for(const [j,svg]of [...sheet.querySelectorAll('svg')].entries()){svg.setAttribute('xmlns','http://www.w3.org/2000/svg');const vb=svg.getAttribute('viewBox')?.split(/[ ,]+/).map(Number);if(vb){svg.setAttribute('width',String(vb[2]));svg.setAttribute('height',String(vb[3]));}const str=new XMLSerializer().serializeToString(svg);entries.push({name:`images/page-${String(i+1).padStart(2,'0')}-${j+1}.svg`,blob:new Blob([str],{type:'image/svg+xml'})});entries.push({name:`images/page-${String(i+1).padStart(2,'0')}-${j+1}.png`,blob:await svgPng(str)});}
+ if(image)entries.push({name:'images/site-layout.jpg',blob:fromDataUrl(image)});
+ for(const sample of connections.samples)entries.push({name:`connections/${sample.joint.id}.step`,blob:new Blob([Uint8Array.from(atob(sample.cad.step_base64),c=>c.charCodeAt(0))],{type:'application/step'})});
+ onProgress('CAD·SKP와 행정서류 참고 자료를 묶는 중…');if(r.structure){const model=structuredClone(r);model.template??={id:'selected-surface',name:'선택 영역 구조물'};entries.push(...(await bundleFiles(model)).map(f=>({...f,name:'cad/'+f.name})));}assertCurrent();
+ entries.push({name:'README.txt',blob:new Blob(['고객 제안서 및 행정서류 참고 자료\nPDF와 pages JPG는 동일한 출력 이미지입니다.\nproject.json은 에너지설계에서 불러옵니다.\nadministrative_reference.json은 주소·입력값·도형·부재·전체 접합 위치·물량을 담습니다.\nimages SVG는 그림 첨부용입니다.\ncad SKP는 전체 부재·패널 표현이며, 실가공 접합 상세는 connections STEP의 대표 접합부 범위입니다. 전체 상세 조립체가 아닙니다.\n실측·구조 강도·앵커·전기설계·관할 행정서식과 서명·도장은 별도 확정합니다.\n다른 행정서류 앱의 자동 등록·필드 매핑은 이 ZIP 생성과 별개입니다.'],{type:'text/plain'})});
+ const zip=await makeZip(entries);assertCurrent();return {...artifacts,html,zip,reference,entries};
+}
+const urls=[];export function clearProposal(links){for(const url of urls)URL.revokeObjectURL(url);urls.length=0;links?.replaceChildren();}
+export function showProposal(output,links,address){
+ clearProposal(links);const fileName=String(address||'태양광').replace(/[\\/:*?"<>|]/g,'_');
+ const link=(blob,title,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);urls.push(a.href);a.download=name;a.textContent=title;a.style.cssText='display:block;background:#145c4a;color:white;padding:15px;border-radius:8px;text-align:center;margin:10px 0;font-weight:bold';links.append(a);return a;};
+ const pdf=link(output.pdf,'전체 고객 제안서 PDF 다운로드',fileName+'_고객제안서.pdf');pdf.id='proposalPdfDownload';
+ link(output.zip,'전 페이지 이미지·CAD·행정서류 참고자료 ZIP',fileName+'_제안서_행정참고자료.zip').id='proposalPackageDownload';
+ const title=document.createElement('h3');title.textContent=`출력 미리보기 · 전체 ${output.pages.length}쪽`;links.append(title);
+ const grid=document.createElement('div');grid.id='proposalPagePreviews';grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px';
+ output.pages.forEach((page,i)=>{const card=document.createElement('figure');card.style.margin='0';const a=document.createElement('a');a.href=page.dataUrl;a.download=`page-${String(i+1).padStart(2,'0')}.jpg`;const img=new Image();img.src=page.dataUrl;img.alt=`${i+1}쪽 · ${page.title}`;img.loading='lazy';img.style.cssText='width:100%;border:1px solid #b9d2c5';a.append(img);const caption=document.createElement('figcaption');caption.textContent=`${i+1}쪽 · ${page.title} (누르면 이미지 저장)`;card.append(a,caption);grid.append(card);});links.append(grid);
+}
