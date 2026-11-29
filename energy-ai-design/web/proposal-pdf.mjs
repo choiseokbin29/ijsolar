@@ -1,8 +1,10 @@
+import {jobCheckpoint} from './background-job.mjs';
 import {encodePdf} from './report-pdf.mjs';
-export async function proposalArtifacts(html,onProgress=()=>{}){
+export async function proposalArtifacts(html,onProgress=()=>{},signal){
  const doc=new DOMParser().parseFromString(html,'text/html'),sheets=[...doc.querySelectorAll('.sheet')],pages=[];
  if(document.fonts?.ready)await document.fonts.ready;
  for(const [index,sheet] of sheets.entries()){
+  await jobCheckpoint(signal);
   onProgress(`출력 이미지 ${index+1} / ${sheets.length} 생성 중…`);
   const canvas=document.createElement('canvas');canvas.width=1190;canvas.height=6000;const c=canvas.getContext('2d');c.fillStyle='white';c.fillRect(0,0,1190,6000);let y=55;
   const wrap=(str,size,width)=>{c.font=`400 ${size}px sans-serif`;const lines=[];let line='';for(const ch of String(str)){if(ch==='\n'||(line&&c.measureText(line+ch).width>width)){lines.push(line);line='';if(ch==='\n')continue;}line+=ch;}if(line)lines.push(line);return lines.length?lines:[''];};

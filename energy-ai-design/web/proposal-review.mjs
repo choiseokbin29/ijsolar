@@ -4,8 +4,8 @@ import {reviewPackage} from './assembly-review.mjs';
 const esc=v=>String(v??'미확인').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const table=(heads,rows)=>'<table><thead><tr>'+heads.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 const chunks=(a,n)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>a.slice(i*n,i*n+n));
-export function proposalReview(r){
- const energy=currentEnergyResult(r.designRevision),electrical=currentElectricalResult(r.designRevision),assembly=r.structure&&!r.mixed?reviewPackage(r,r.structure.cfg.assemblyReviewInputs):null,pages=[];
+export function proposalReview(r,options={}){
+ const energy=currentEnergyResult(r.designRevision),electrical=currentElectricalResult(r.designRevision),assembly=Object.hasOwn(options,'assembly')?options.assembly:(r.structure&&!r.mixed?reviewPackage(r,r.structure.cfg.assemblyReviewInputs):null),pages=[];
  const add=(title,body)=>pages.push(`<section class="sheet" data-title="${esc(title)}"><header><p class="eyebrow">자이온솔라 · 고객 제안 및 행정 참고자료</p><h1>${esc(title)}</h1><p>설계 REV ${esc(r.designRevision)} · 검토용 / 승인·인허가 서류 아님</p></header>${body}</section>`);
  const review=assembly?.review||assembly;
  add('검토 상태 · 제출 준비 확인',table(['검토 항목','현재 상태'],[['배치·부재·접합','현재 설계 도면·물량 참조'],['조립성·구조',assembly?'조립 선별 자료 첨부 / 구조 승인 아님':'자료 없음'],['기상·음영 발전량',energy?'현재 설계 계산 결과 첨부':'현재 설계 재계산 필요'],['전기 결선',electrical?electrical.status:'현재 설계 재검사 필요'],['실측·건축물대장·소유/사용 권원','별도 확인·첨부 필요'],['관할 신청 서식·설계자 검토·서명·날인','별도 준비 필요'],['행정 사이트 제출·접수','미실행']])+`<p>자료 포함 여부와 승인 여부를 구분합니다. 기상·전기 입력 또는 배치 변경 후에는 다시 계산하고 출력하세요. 관할별 필수 서류 목록을 확정하는 기능은 포함하지 않습니다.</p>`);
