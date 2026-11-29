@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {cuttingPlan,cuttingCsv,cuttingSvg} from '../web/cutting-plan.mjs';
+import {structurePlan} from '../web/structure-plan.mjs';
+const r=structurePlan({points:[[0,0],[12,0],[12,12],[0,12]]},{width:1.304,length:2.384,gap:.02,setback:.5,watts:730},{tiers:2,connectorJ2:'angle',fasteningMode:'clamp'});r.designRevision=7;
+const p=cuttingPlan(r);assert.ok(p.pieces.length);assert.ok(p.groups.some(g=>g.blocked.length));
+for(const g of p.groups){assert.equal(g.count,g.blocked.length+g.bars.reduce((s,b)=>s+b.pieces.length,0));const cut=g.bars.reduce((s,b)=>s+b.pieces.reduce((n,a)=>n+a.cut_length_mm,0),0);assert.ok(Math.abs(g.stock_total_mm-cut-g.kerf_loss_mm-g.trim_loss_mm-g.remnant_mm)<1e-7);for(const b of g.bars){assert.ok(b.remaining_mm>=-1e-8);assert.ok(b.pieces.every(a=>a.section===g.section));}}
+const first=p.pieces[0],adjusted=cuttingPlan(r,{endAllowance:2,adjustments:{[first.id]:{start:-10,end:5}}});assert.equal(adjusted.pieces[0].cut_length_mm,Math.ceil(first.model_length_mm-1-1e-8));assert.equal(p.pieces[0].model_length_mm,adjusted.pieces[0].model_length_mm);assert.deepEqual(cuttingPlan(structuredClone(r)),p);assert.throws(()=>cuttingPlan(r,{stockLength:10,trim:10}));assert.throws(()=>cuttingPlan(r,{kerf:-1}));assert.throws(()=>cuttingPlan({...r,mixed:true}));assert.throws(()=>cuttingPlan(r,{adjustments:{[first.id]:{start:-999999}}}));assert.ok(cuttingCsv(p).includes('미배치'));assert.ok(!/NaN|undefined|Infinity/.test(cuttingSvg(p)));assert.ok(p.accessories.some(a=>a.kind==='미드 클램프'));
+const large=cuttingPlan(r,{stockLength:20000});assert.equal(large.groups.reduce((s,g)=>s+g.blocked.length,0),0);
+// Boundary includes conservative one kerf per piece and trims on both ends.
+const single={structure:{cfg:{foundationMode:'none'},posts:[],members:[{kind:'rail',section:'C-75 × 45 × 15 × 2.8T',tier:0,a:[0,0,0],b:[5.977,0,0]}]},panels:[]};const exact=cuttingPlan(single);assert.equal(exact.groups[0].bars.length,1);assert.equal(exact.groups[0].remnant_mm,0);single.structure.members[0].b[0]=5.978;assert.equal(cuttingPlan(single).groups[0].blocked.length,1);
+console.log('PASS cutting conservation, kerf/trim exact boundary, oversize blocking, member adjustments, clone restore, exports and connection BOM');
