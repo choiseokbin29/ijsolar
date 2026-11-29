@@ -1,3 +1,4 @@
+import {structureReportViews} from './structure-report-views.mjs';
 import {proposalConnections} from './proposal-connections.mjs';
 import {assemblyReview,reviewPackage} from './assembly-review.mjs';
 import {bundleFiles,makeZip} from './solar-five-models/download-bundle.mjs';
@@ -10,6 +11,8 @@ self.onmessage=async({data:{task,payload:p}})=>{
   if(task==='assembly'||task==='review-package'){
    progress('전체 부재·천공·공구 접근 계산 중…');
    result=task==='assembly'?assemblyReview(p.layout,p.values):reviewPackage(p.layout,p.values);
+  }else if(task==='structure-views'){
+   result=await structureReportViews(p.layout,progress);
   }else if(task==='connections'){
    result=await proposalConnections(p.layout,progress);
   }else if(task==='bundle'){
