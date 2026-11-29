@@ -50,7 +50,7 @@ def primitive(p):
 
 def generate(data):
     started=time.monotonic();parts=data.get('parts')
-    if not isinstance(parts,list) or not 1<=len(parts)<=24:raise ValueError('Selected connection requires 1..24 parts')
+    if not isinstance(parts,list) or not 1<=len(parts)<=64:raise ValueError('Selected connection requires 1..64 parts')
     out=[];compound=TopoDS_Compound();builder=BRep_Builder();builder.MakeCompound(compound);seen=set()
     for p in parts:
         if time.monotonic()-started>42:raise ValueError('Connection model time budget exceeded')
