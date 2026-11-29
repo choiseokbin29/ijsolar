@@ -1,3 +1,4 @@
+import {automaticShadowSettings} from './shadow-row-packing.mjs';
 import {designIntegrity,validateProject,assertIntegrity} from './project-integrity.mjs';
 import {mergeDesigns} from './mixed-design.mjs';
 import {tierPlans} from './tier-recommend.mjs';
@@ -208,7 +209,7 @@ mapPanel.after(structureUI.root);
 function applyStructureChange(next){const before=currentProject();structureConfig=next;if(!data){send('structure-error','주소와 건물을 먼저 선택하세요.');return;}if(next.enabled)placementReady=true;if(redraw()===false&&before.integrity){const reason=lastLayoutError;restoreProject(before);const message='변경 적용 안 됨 · 이전 설계 유지 · '+reason;notice(message);get('stepStatus').textContent=message;send('structure-change-rejected',{message});}}
 window.addEventListener('structure-config',({detail})=>applyStructureChange({...detail,autoTiers:structureConfig.autoTiers,tierOverrides:structureConfig.tierOverrides,exclusions:structureConfig.exclusions}));
 
-window.addEventListener('apply-shadow-layout',({detail})=>{const cfg={...structureConfig,...detail,layoutAlgorithm:'shadow-pack-v2',autoTiers:true};applyStructureChange(cfg)});
+window.addEventListener('apply-shadow-layout',({detail})=>{applyStructureChange(automaticShadowSettings(structureConfig,detail))});
 window.addEventListener("main-tier-mode",({detail})=>{applyStructureChange({...structureConfig,...detail})});
 
 window.addEventListener("main-structure-edit",({detail})=>{applyStructureChange({...structureConfig,...detail})});
