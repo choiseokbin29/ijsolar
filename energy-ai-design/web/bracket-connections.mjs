@@ -1,6 +1,6 @@
 // Parametric fabricated bracket inputs, in mm. Product certification and strength are separate.
 export const sectionCatalog={post:['각관 100 × 100 × 2.8T','각관 150 × 150 × 2.8T','각관 200 × 200 × 2.8T'],base:['각관 100 × 100 × 2.8T','각관 100 × 50 × 2.8T','각관 60 × 30 × 2.8T'],rail:['C-75 × 45 × 15 × 2.8T','C-60 × 30 × 10 × 2.8T']};
-export const connectorCatalog={connectorJ1:[['socket','U형 소켓·양측판 브래킷 (자동 치수)'],['cleat','기존 용접 측판']],connectorJ4:[['angle','L형 브래킷'],['cover','T형 상부 연결판'],['weld','끝단 용접']],foundationMode:[['auto','기부판·앵커 자동 치수 (입력안)'],['none','기부 생성 안 함']]};
+export const connectorCatalog={connectorJ1:[['socket','U형 소켓·양측판 브래킷 (자동 치수)'],['cleat','기존 용접 측판']],connectorJ4:[['socket-l','L형 각관 감싸기 조인트'],['socket-t','T형 각관 감싸기 조인트'],['angle','L형 브래킷'],['cover','T형 상부 연결판'],['weld','끝단 용접']],foundationMode:[['auto','기부판·앵커 자동 치수 (입력안)'],['none','기부 생성 안 함']]};
 export function bracketFactory({plate,boltSet,clipped,newJoint,numbers,add,mul,sub,norm}){
  const span=p=>norm(sub(p.b_mm,p.a_mm));
  const sleeve=(j,id,q,axis,L,h)=>j.parts.push({id:j.id+id,kind:'sleeve',label:'각관 압궤방지 슬리브',primitive:'cylinder',a_mm:add(q,mul(axis,-L/2)),b_mm:add(q,mul(axis,L/2)),diameter_mm:h+4,inner_mm:h});
@@ -15,6 +15,20 @@ export function bracketFactory({plate,boltSet,clipped,newJoint,numbers,add,mul,s
  for(const d of [35,75]){const y=q[1]+forward*d,k=(y-b.a_mm[1])/(b.b_mm[1]-b.a_mm[1]),a=[q[0],y,b.a_mm[2]+k*(b.b_mm[2]-b.a_mm[2])];boltSet(j,a,[1,0,0],c.j1Diameter,c.j1Hole,bw+2*(g+t),[bp,...cheeks],'소켓 상부 베이스 관통');sleeve(j,'-BS'+d,a,[1,0,0],bw-2*bt,c.j1Hole);j.locations.push({member:b.id,from_end_mm:Math.min(k,1-k)*span(b),coordinate_mm:a});}
  const a=[q[0],q[1],q[2]-t-depth/2];boltSet(j,a,[1,0,0],c.j1Diameter,c.j1Hole,pw+2*(g+t),[pp,...lower],'소켓 하부 기둥 관통');sleeve(j,'-PS',a,[1,0,0],pw-2*pt,c.j1Hole);
  j.bracket={family:'socket',post_mm:[ph,pw,pt],base_mm:[bh,bw,bt],clearance_mm:g,insertion_mm:depth,plate_thickness_mm:t};j.status='제작 브래킷 치수 입력안 · 기성품/강도 검증 전';return j;},
+
+ socketTie(b,target,end,c){
+ const q=end==='a'?b.a_mm:b.b_mm,sign=end==='a'?1:-1,[bh,bw,bt]=numbers(b.section),[th,tw,tt]=numbers(target.section),t=c.j2PlateT,g=c.bracketClearance??1,L=c.connectorInsertion??140;
+ if(!(L>=80&&L<=400&&g>0&&g<=10))throw Error('조인트 삽입 80~400mm, 편측 여유 0 초과~10mm를 입력하세요.');
+ const j=newJoint('J4',`J4-${b.id}-${end}`,[b.id,target.id],q,'각관 감싸기 '+(c.connectorJ4==='socket-t'?'T형':'L형')+' 제작 조인트'),bp=clipped(b,q,L+60),tp=clipped(target,q,L+60);j.parts.push(bp,tp);
+ const axis=m=>{const d=sub(m.b_mm,m.a_mm);return mul(d,1/norm(d))},u=axis(target),v=axis(b),len=norm(sub(target.b_mm,target.a_mm)),at=Math.max(0,Math.min(len,(q[1]-target.a_mm[1])/(target.b_mm[1]-target.a_mm[1])*len)),both=c.connectorJ4==='socket-t';
+ const range=both?[Math.max(0,at-L),Math.min(len,at+L)]:at<len/2?[at,Math.min(len,at+L)]:[Math.max(0,at-L),at];
+ const shell=(id,m,a,z,h,w)=>({id:j.id+id,kind:'connector-shell',label:id==='-MAIN'?'주 베이스 감싸기 소켓':'가로 각관 감싸기 소켓',section:`각관 ${h+2*(g+t)} × ${w+2*(g+t)} × ${t}T`,a_mm:a,b_mm:z,holes:[]});
+ const main=shell('-MAIN',target,add(target.a_mm,mul(u,range[0])),add(target.a_mm,mul(u,range[1])),th,tw),branch=shell('-BRANCH',b,add(q,mul(v,sign*0)),add(q,mul(v,sign*Math.min(L,span(b)))),bh,bw);j.parts.push(main,branch);
+ const drill=(member,sh,a,n,w,wall,id)=>{boltSet(j,a,n,c.j2Diameter,c.j2Hole,w+2*(g+t),[member,sh],'감싸기 소켓 관통 / 분기부 절개·접합 제작 상세 미확정');sleeve(j,id,a,n,w-2*wall,c.j2Hole);j.locations.push({member:member.id,coordinate_mm:a,from_a_mm:norm(sub(a,member.a_mm))});};
+ for(const d of [L*.3,L*.7]){if(d>=span(b)-10)continue;drill(bp,branch,add(q,mul(v,sign*d)),[0,1,0],bw,bt,'-BS'+d);}
+ const intervals=both?[[range[0],at],[at,range[1]]]:[range];for(const [a,z]of intervals){if(z-a<80)continue;for(const f of [.3,.7])drill(tp,main,add(target.a_mm,mul(u,a+(z-a)*f)),[1,0,0],tw,tt,'-MS'+(a+(z-a)*f));}
+ j.bracket={family:c.connectorJ4,base_mm:[th,tw,tt],branch_mm:[bh,bw,bt],clearance_mm:g,insertion_mm:L,plate_thickness_mm:t,main_length_mm:range[1]-range[0],branch_length_mm:Math.min(L,span(b)),active_main_arms:intervals.filter(([a,z])=>z-a>=80).length};j.status='형상·천공 입력안 / 분기부 절개·용접·강도·공구 접근 미검증';return j;
+ },
  tie(b,target,end,c){const q=end==='a'?b.a_mm:b.b_mm,[bh,bw]=numbers(b.section),[th,tw]=numbers(target.section),sign=end==='a'?1:-1,t=c.j2PlateT,L=Math.max(140,tw+100),j=newJoint('J4',`J4-${b.id}-${end}`,[b.id,target.id],q,c.connectorJ4==='cover'?'상부 연결판 관통 볼트':'L형 브래킷 관통 볼트'),bp=clipped(b,q,180),tp=clipped(target,q,180);j.parts.push(bp,tp);
  if(c.connectorJ4==='cover'){const z=q[2]+Math.max(bh,th)/2+t/2,main=plate(j.id+'-T-HEAD',[target.a_mm[0],q[1],z],[0,0,1],tw,Math.max(bw,tw)+80,t,'T형 연결판 가로부'),stem=plate(j.id+'-T-STEM',[q[0]+sign*60,q[1],z],[0,0,1],120,bw,t,'T형 연결판 세로부');j.parts.push(main,stem);for(const [m,xx,pl]of [[tp,target.a_mm[0],main],[bp,q[0]+sign*60,stem]]){const h=m===tp?th:bh,a=[xx,q[1],q[2]+(Math.max(bh,th)-h+t)/2];boltSet(j,a,[0,0,1],c.j2Diameter,c.j2Hole,h+t,[m,pl],'T형 연결판 관통');sleeve(j,'-S'+m.id,[xx,q[1],q[2]],[0,0,1],h-2*numbers(m.section).at(-1),c.j2Hole);}}
 
