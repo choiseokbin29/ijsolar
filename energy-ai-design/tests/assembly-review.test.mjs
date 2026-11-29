@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {structurePlan} from '../web/structure-plan.mjs';
+import {assemblyReview,corridorHits,reviewInputs,reviewPackage,validateExternalReview} from '../web/assembly-review.mjs';
+const obstacle={origin_mm:[0,0,0],basis_AUV:[[1,0,0],[0,1,0],[0,0,1]],lo:[-50,-50,-10],hi:[50,50,0]};
+// A socket arriving above the nut must not hit the plate behind it merely because of its radius.
+assert.equal(corridorHits([0,0,16],[0,0,96],20,obstacle),false);
+assert.equal(corridorHits([0,0,-20],[0,0,20],20,obstacle),true);
+assert.equal(corridorHits([80,0,-5],[160,0,-5],20,obstacle),false);
+assert.equal(corridorHits([0,60,-5],[80,60,-5],20,obstacle),true);
+const a=Math.PI/4,rot=p=>[p[0]*Math.cos(a)-p[1]*Math.sin(a),p[0]*Math.sin(a)+p[1]*Math.cos(a),p[2]],angled={...obstacle,basis_AUV:obstacle.basis_AUV.map(rot)};
+assert.equal(corridorHits(rot([0,60,-5]),rot([80,60,-5]),20,angled),true);
+assert.throws(()=>reviewInputs({toolRadius_mm:0}));assert.throws(()=>reviewInputs({windPressure_kpa:-1}));assert.equal(reviewInputs({windPressure_kpa:0}).windPressure_kpa,0);assert.equal(reviewInputs({snowPressure_kpa:''}).snowPressure_kpa,null);
+const r=structurePlan({points:[[0,0],[12,0],[12,15],[0,15]]},{width:1.304,length:2.384,gap:.02,setback:.5,watts:730},{layoutAlgorithm:'shadow-pack-v3',layoutMode:'repeated',panelsPerRack:2,autoTiers:true,connectorJ1:'socket',connectorJ2:'angle',connectorJ4:'socket-l',foundationMode:'auto',fasteningMode:'clamp'}),review=assemblyReview(r);
+assert.equal(review.summary.members,r.structure.posts.length+r.structure.members.length);assert.ok(review.summary.accessCorridors>review.summary.fasteners);assert.equal(review.structural.status,'not-calculated');assert.equal(review.structural.missing.length,9);assert.ok(review.findings.some(x=>x.code==='stock-length'));assert.ok(review.findings.some(x=>x.code==='tool-envelope'));assert.ok(!review.findings.some(x=>x.code==='bolt-too-short'));
+assert.ok(assemblyReview(r,{minEndClear_mm:1000}).findings.some(x=>x.code==='hole-edge'));
+const little=assemblyReview(r,{toolRadius_mm:1}),big=assemblyReview(r,{toolRadius_mm:100});assert.ok(big.findings.filter(x=>x.code==='tool-envelope').length>=little.findings.filter(x=>x.code==='tool-envelope').length);
+const record={schema:'energy-structural-result/1',fingerprint:review.fingerprint,basisSignature:review.basisSignature,reviewer:'시험 검토자',source:'테스트 성적서',checks:[{category:'member',target:'P1',limitState:'인장',loadCombination:'테스트 조합',unit:'kN',demand:5,capacity:10},{category:'roof',target:'ROOF',limitState:'지붕 검토',loadCombination:'테스트 조합',unit:'kN',demand:11,capacity:10}]};
+const checked=validateExternalReview(record,review);assert.equal(checked.status,'external-record-only');assert.equal(checked.checks[0].ratio,.5);assert.equal(checked.checks[1].status,'exceeds-supplied-capacity');
+for(const change of [{fingerprint:'wrong'},{source:''},{checks:[]},{checks:[{...record.checks[0],target:'P99999'}]},{checks:[{...record.checks[0],capacity:0}]},{checks:[{...record.checks[0],demand:Infinity}]}])assert.throws(()=>validateExternalReview({...record,...change},review));
+assert.throws(()=>validateExternalReview(record,assemblyReview(r,{windPressure_kpa:1})));
+assert.throws(()=>assemblyReview({...r,mixed:true}));
+const pkg=reviewPackage(r);assert.deepEqual(pkg.review.summary,review.summary);assert.equal(pkg.members.length,review.summary.members);assert.equal(pkg.joints.length,review.summary.joints);assert.equal(pkg.externalResultTemplate.fingerprint,review.fingerprint);assert.ok(!JSON.stringify(pkg).includes('NaN'));
+console.log('PASS oriented tool approach, false plate hit regression, actual member/joint coverage, hole edge and stock flags, missing load data, external demand/capacity and stale-result rejection');
