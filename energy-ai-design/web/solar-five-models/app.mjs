@@ -4,7 +4,7 @@ import {setupShared} from './shared.mjs';
 import {models,buildModel,segments,dxf,sketchupRuby} from './models.mjs';
 const form=document.querySelector('form'),svg=document.querySelector('svg'),status=document.querySelector('#status'),table=document.querySelector('#table');
 form.elements.model.innerHTML=models.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');
-const fields=[['bearing','建物 회전각 °'.replace('建物','건물'),0],['setback','외곽 이격 m',.5],['moduleWidth','패널 폭 mm',1303],['moduleLength','패널 길이 mm',2384],['gap','패널 간격 mm',20],['watts','패널 출력 W',730],['postSpacing','기둥 최대 간격 m',2.8],['baseSpacing','깊이방향 기둥 최대 간격 m',3],['railSpacing','C형강 최대 간격 m',1.2]];
+const fields=[['bearing','建物 회전각 °'.replace('建物','건물'),0],['setback','외곽 이격 m',.5],['moduleWidth','패널 폭 mm',1304],['moduleLength','패널 길이 mm',2384],['gap','패널 간격 mm',20],['watts','패널 출력 W',730],['postSpacing','기둥 최대 간격 m',2.8],['baseSpacing','깊이방향 기둥 최대 간격 m',3],['railSpacing','C형강 최대 간격 m',1.2]];
 document.querySelector('#extra').innerHTML=fields.map(([k,l,v])=>`<label>${l}<input name="${k}" type="number" step="any" value="${v}" required></label>`).join('');
 const candidateBox=document.createElement('div');candidateBox.className='full';candidateBox.innerHTML='<label class="check"><input id="recommendTiers" name="recommendTiers" type="checkbox" checked>추천 단 수 자동 선택</label><label>설치 가능한 단 수<select id="tierCandidates"></select></label><p id="tierCandidateNote" class="note"></p>';
 form.elements.tiers.closest('label').after(candidateBox);

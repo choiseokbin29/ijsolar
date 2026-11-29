@@ -8,7 +8,7 @@ export const models=[
 ];
 export function buildModel(id,p={}){
  const model=models.find(m=>m.id===id);if(!model)throw Error('모델을 선택하세요.');
- const v={width:46.57,depth:18.85,bearing:0,tilt:15,height:.5,setback:.5,moduleWidth:1303,moduleLength:2384,gap:20,watts:730,postSpacing:2.8,baseSpacing:3,railSpacing:1.2,shadow:true,reverse:false,...p};
+ const v={width:46.57,depth:18.85,bearing:0,tilt:15,height:.5,setback:.5,moduleWidth:1304,moduleLength:2384,gap:20,watts:730,postSpacing:2.8,baseSpacing:3,railSpacing:1.2,shadow:true,reverse:false,...p};
  for(const k of ['width','depth'])if(!Number.isFinite(v[k])||v[k]<=0)throw Error('건물 길이는 0보다 커야 합니다.');
  if(!Number.isFinite(v.bearing))throw Error('건물 회전각을 확인하세요.');
  const tiers=Number(v.tiers??model.tiers);
