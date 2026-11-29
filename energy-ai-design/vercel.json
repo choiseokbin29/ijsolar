@@ -12,6 +12,9 @@
       "maxDuration": 60,
       "excludeFiles": "{web/**,public/**,server/**,tests/**,docs/**,node_modules/**}",
       "includeFiles": "cad_kernel/**"
+    },
+    "api/solar-weather.js": {
+      "maxDuration": 30
     }
   },
   "headers": [

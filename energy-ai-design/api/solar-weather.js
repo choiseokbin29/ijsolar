@@ -1,0 +1,5 @@
+export default async function handler(req,res){
+ res.setHeader('Cache-Control','no-store');if(req.method!=='GET')return res.status(405).json({error:'GET 요청만 지원합니다.'});
+ const latitude=Number(req.query.lat),longitude=Number(req.query.lon);if(req.query.lat===''||req.query.lon===''||!Number.isFinite(latitude)||!Number.isFinite(longitude)||latitude< -60||latitude>65||Math.abs(longitude)>180)return res.status(400).json({error:'PVGIS 지원 범위의 위도·경도를 확인하세요.'});
+ try{const url=new URL('https://re.jrc.ec.europa.eu/api/v5_3/tmy');url.search=new URLSearchParams({lat:String(latitude),lon:String(longitude),outputformat:'json',raddatabase:'PVGIS-ERA5',usehorizon:'1'});const response=await fetch(url,{signal:AbortSignal.timeout(25000)});if(!response.ok)throw Error('PVGIS 응답 '+response.status);const data=await response.json();if(!Array.isArray(data.outputs?.tmy_hourly))throw Error('PVGIS 시간별 자료 없음');return res.status(200).json({provider:'European Commission JRC PVGIS',retrievedAt:new Date().toISOString(),sourceUrl:url.href,data});}catch(e){return res.status(502).json({error:'기상자료 조회 실패: '+e.message+' · 시간별 CSV 또는 PVGIS TMY JSON을 불러올 수 있습니다.'});}
+}
