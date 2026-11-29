@@ -1,3 +1,4 @@
+import {cuttingPlan} from './cutting-plan.mjs';
 import {registrationCover} from './proposal-cover.mjs';
 import {memberSchedule,memberDetailSvg} from './member-details.mjs';
 import {buildConnections,connectionBom} from './connections.mjs';
@@ -18,6 +19,7 @@ export function layoutReport({address='',layout,options={},dimensions,installati
  }
  if(s){
   add('패널 기준 · 부재와 체결 위치',memberDetailSvg(layout)+table(['설계 순서','적용 내용'],[['1. 패널',`${n(options.width*1000)} × ${n(options.length*1000)}mm / ${layout.panels.length}장`],['2. 패널 지지점',`긴 변의 ${n(cfg.railOffset*100)}%와 ${n((1-cfg.railOffset)*100)}%`],['3. C형강',cfg.railSection],['4. 베이스',cfg.baseSection],['5. 기둥',cfg.postSection]])+p('체결 위치는 입력안입니다. 실제 패널 제조사 장착 도면의 구멍·허용 구역·체결 토크와 대조해야 합니다.'));
+  const cutting=cuttingPlan(layout);add('원자재 구매 · 미확정 물량',p(cutting.status)+table(['전체 필요 부재','배치 부재','미확정 부재','미확정 절단 총 m'],[[cutting.procurement.required_members,cutting.procurement.allocated_members,cutting.procurement.unresolved_members,n(cutting.procurement.unresolved_cut_total_mm/1000)]])+table(['구매 규격','길이 mm','본수','공급 확인 상태'],cutting.procurement.purchase.map(a=>[a.section,a.stock_length_mm,a.count,a.supply_status]))+p('전체 필요 물량에는 미확정 부재도 포함됩니다. 도면·SKP는 연속 모델이며 자동 분할 가공도는 아닙니다. 장척 공급·운송 확인과 이음 상세 검토는 별도입니다.'));for(const part of chunk(cutting.splice_reviews,12))add('장척 구매 · 이음 상세 검토 대상',table(['부재','규격','절단 mm','단품 구매 최소 mm','기존 천공수'],part.map(a=>[a.member_id,a.section,a.cut_length_mm,a.minimum_single_stock_mm,a.existing_holes.length]))+p('기존 지지점·천공 좌표는 첨부 cutting 검토 JSON에 포함합니다. 신규 이음판·볼트·추가 구멍은 미설계이며 물량에 가산하지 않았습니다.'));
   const totals=['기둥','베이스','C형강','가새'].map(kind=>{const a=memberSchedule(layout).filter(m=>m.kind===kind);return [kind,a[0]?.section||'해당 없음',a.length,n(a.reduce((v,m)=>v+m.length_mm,0)/1000)+'m']});
   for(const [i,blocks]of chunk(s.blocks,12).entries())add('단별 배치 · 부재 총물량'+(i?' (계속)':''),table(['단','패널','폭 × 수평 깊이 m','앞 / 뒤 기둥 m'],blocks.map(b=>[b.index+1,b.panels.length,`${n(b.rect[2])} × ${n(b.rect[3])}`,`${n(b.frontPost)} / ${n(b.rearPost)}`]))+h('부재 규격·수량·총길이')+table(['부재','규격','수량','총길이'],totals)+p(s.warning)+p('길이는 중심선 연속 길이입니다. 절단 손실·재고 길이 분할·이음 부속은 별도입니다.'));
   const groups=new Map();for(const m of memberSchedule(layout)){const key=[m.kind,m.tier,m.position,m.section,m.length_mm].join('|'),g=groups.get(key)||{...m,count:0,ids:[]};g.count++;g.ids.push(m.id);groups.set(key,g);}
