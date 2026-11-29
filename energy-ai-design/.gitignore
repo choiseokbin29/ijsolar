@@ -11,3 +11,4 @@ server/shared-structure/local-test.ts
 web/solar-five-models/skp-wasm.mjs
 __pycache__/
 *.pyc
+cad_kernel/native/

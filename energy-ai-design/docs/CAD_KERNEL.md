@@ -13,3 +13,5 @@
 - 입력/설계 변경 시 결과 폐기. 결과 JSON에는 입력 치수·검사 범위·설계 revision·결과를 기록하고 STEP 원문은 넣지 않는다. 서버 임시 STEP 파일은 finally에서 삭제한다. 영구 저장하지 않는다.
 
 검증: 별도 가상환경의 동일 고정 OCP 버전에서 python tests/cad-kernel-test.py. 8개 테스트: 실STEP 간섭체적500㎣, 접촉,2mm간격,각관/C/H회전단면,공차 최악조건,두께누적,나사 부적합,잘못된 입력. 기존 Node회귀검사7개도 통과.
+
+서버 런타임: Open CASCADE가 링크하는 GL/X11 라이브러리는 scripts/cad-libs-lock.json의 Debian 공식 패키지 URL·SHA256으로 빌드 때 검증하고 cad_kernel/native에 포함한다. 패키지 저작권 문서와 출처도 함께 포함한다. 시스템 패키지를 전역 설치하지 않는다.

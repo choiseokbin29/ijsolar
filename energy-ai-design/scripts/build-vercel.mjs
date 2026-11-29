@@ -1,3 +1,5 @@
+import {execFileSync} from 'node:child_process';
+execFileSync('python3',['scripts/prepare-cad-libs.py'],{stdio:'inherit'});
 import fs from 'node:fs';
 fs.rmSync('public',{recursive:true,force:true});
 fs.cpSync('web','public',{recursive:true});
