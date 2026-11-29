@@ -11,3 +11,5 @@ assert.ok(!html.includes('검사 <현장>'));assert.ok(html.includes('검사 &lt
 assert.equal((html.match(/class="sheet"/g)||[]).length,(html.match(/data-title=/g)||[]).length);
 assert.throws(()=>layoutReport({layout:{panels:[]}}),/배치/);
 console.log('PASS proposal sections, all view relationships, current tilt, individual lengths, J1-J4 and administrative reference scope');
+
+for(const text of ['접합 좌표 mm','각장 4mm / 총길이 200mm','볼트 없음','추가 접합 부속 없음'])assert.ok(html.includes(text),text);
