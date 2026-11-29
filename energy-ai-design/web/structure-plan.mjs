@@ -1,3 +1,5 @@
+import {packRows,choosePrefix} from './shadow-row-packing.mjs';
+const shadowPackingCache=new Map();
 import {fits} from './pv-layout.mjs';
 const rad=d=>d*Math.PI/180;
 const dot=(p,q)=>p[0]*q[0]+p[1]*q[1];
@@ -7,8 +9,8 @@ export function polygonsOverlap(a,b){for(const r of [a,b])for(let i=0;i<r.length
 // Feasible lower-left origins of a whole packed rectangle, inset from each
 // actual edge. This handles slightly skewed API quadrilaterals without
 // retreating every tier or rejecting an otherwise usable building.
-function frontAnchor(poly,width,depth,setback,all=false){
- const area=poly.reduce((n,p,i)=>{const q=poly[(i+1)%poly.length];return n+p[0]*q[1]-p[1]*q[0]},0),sign=Math.sign(area),xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs)+setback,right=Math.max(...xs)-setback-width,bottom=Math.min(...ys)+setback,top=Math.max(...ys)-setback-depth;
+function frontAnchor(poly,width,depth,setback,all=false,minY=-Infinity){
+ const area=poly.reduce((n,p,i)=>{const q=poly[(i+1)%poly.length];return n+p[0]*q[1]-p[1]*q[0]},0),sign=Math.sign(area),xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs)+setback,right=Math.max(...xs)-setback-width,bottom=Math.max(Math.min(...ys)+setback,minY),top=Math.max(...ys)-setback-depth;
  if(right<left-1e-7||top<bottom-1e-7)return null;
  let feasible=[[left,bottom],[right,bottom],[right,top],[left,top]];
  for(let i=0;i<poly.length;i++){
@@ -21,11 +23,11 @@ function frontAnchor(poly,width,depth,setback,all=false){
 }
 // Search actual-edge contact candidates for concave outlines and holes. Every
 // returned rectangle is independently checked against the unchanged polygon.
-function containedAnchor(poly,holes,width,depth,setback){
+function containedAnchor(poly,holes,width,depth,setback,minY=-Infinity){
  const boundary=[...([poly,...holes].map(r=>r[0].every((v,i)=>v===r.at(-1)[i])?r:[...r,r[0]]))];
- const fast=frontAnchor(poly,width,depth,setback);
+ const fast=frontAnchor(poly,width,depth,setback,false,minY);
  if(fast&&fits(boundary,[...fast,width,depth],setback))return fast;
- const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs)+setback,right=Math.max(...xs)-setback-width,bottom=Math.min(...ys)+setback,top=Math.max(...ys)-setback-depth;
+ const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),left=Math.min(...xs)+setback,right=Math.max(...xs)-setback-width,bottom=Math.max(Math.min(...ys)+setback,minY),top=Math.max(...ys)-setback-depth;
  if(right<left-1e-7||top<bottom-1e-7)return null;
  const lines=[[1,0,left],[1,0,right],[0,1,bottom],[0,1,top]],candidates=[];
  for(const ring of boundary){const area=ring.slice(0,-1).reduce((sum,p,i)=>sum+p[0]*ring[i+1][1]-ring[i+1][0]*p[1],0),sign=Math.sign(area);for(let i=1;i<ring.length;i++){const p=ring[i-1],q=ring[i],dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy);if(len<1e-9)continue;const a=-sign*dy/len,b=sign*dx/len;for(const side of [1,-1])lines.push([a,b,a*p[0]+b*p[1]+side*setback-Math.min(0,a*width)-Math.min(0,b*depth)]);}}
@@ -50,8 +52,8 @@ export function structurePlan(roof,options,settings={}){
  if(cfg.mode==='direct'&&(Math.abs(tangent-roofAlongV)>.001))throw Error('C형강 직접 설치는 패널 각도를 선택 방향의 지붕 경사와 맞춰야 합니다. 각도를 조정하거나 기존 베이스 활용을 선택하세요.');
  const den=Math.tan(rad(30))+roofGradient*northBuilding[1];if(den<=.05)throw Error('입력 지붕 경사에서 30° 남중 그림자 투영을 계산할 수 없습니다. 지붕 경사와 방향을 확인하세요.');
  const ph=length*Math.cos(rad(angle)),pitch=ph+gap,cols=Math.floor((hiU-loU+gap)/(width+gap)),maxRows=Math.floor((span/tiers+gap)/pitch),maxTotalRows=Math.floor((span+gap)/pitch);
- if(cols<1||maxRows<1)throw Error('지정한 단 수와 이격거리 안에 패널 한 열이 들어가지 않습니다. 단 수 또는 조건을 조정하세요.');
- if(cols*maxRows*tiers>4000)throw Error('작업본은 패널 4,000장 이하로 계산합니다.');
+ if(cols<1||(cfg.layoutAlgorithm==='shadow-pack-v2'?maxTotalRows:maxRows)<1)throw Error('지정한 단 수와 이격거리 안에 패널 한 열이 들어가지 않습니다. 단 수 또는 조건을 조정하세요.');
+ if(cfg.layoutAlgorithm!=='shadow-pack-v2'&&cols*maxRows*tiers>4000)throw Error('작업본은 패널 4,000장 이하로 계산합니다.');
  const close=ring=>{const a=ring.map(p=>p.slice());if(a.length&&a[0].some((v,i)=>v!==a.at(-1)[i]))a.push(a[0].slice());return a};
  const holes=(roof.holes||[]).map(h=>close(h.map(p=>to([dot([p[0]-origin[0],p[1]-origin[1]],ex),dot([p[0]-origin[0],p[1]-origin[1]],ey)]))));
  const boundary=[close(local),...holes];let chosen;
@@ -80,11 +82,30 @@ export function structurePlan(roof,options,settings={}){
  }
  for(let i=0;i<blocks.length;i++)for(let j=0;j<blocks.length;j++)if(i!==j){if(cfg.reserveShadow&&polygonsOverlap(blocks[i].shadow,blocks[j].corners))return null;const a=blocks[i].rect,b=blocks[j].rect;if(cfg.reserveShadow&&i<j&&b[1]-(a[1]+a[3])<aisle-1e-7)return null;}
  return blocks;};
+ // New panel-first row packing. The legacy solver remains for older saved projects.
+ if(cfg.layoutAlgorithm==='shadow-pack-v2'){
+  const {tiers:ignoredTiers,autoTiers:ignoredAuto,...packingCfg}=cfg,key=JSON.stringify([roof,options,packingCfg]);let variants=shadowPackingCache.get(key);
+  const theta=rad(angle),lift=(cfg.fasteningMode==='clamp'||cfg.connectorJ2==='angle')?(railDepth+(cfg.mode==='direct'?0:baseDepth/2))*(1-Math.cos(theta)):0,frame=cfg.fasteningMode==='clamp'?finite('패널 프레임 높이 mm',cfg.j3Frame??35,20,60)/1000:0,delta=[-Math.sin(theta)*(lift+frame),Math.cos(theta)*(lift+frame)];
+  // At a fixed V, all contact origins of an axis-aligned module strip are tested.
+  const strip=(rows,y)=>{const depth=rows*ph+(rows-1)*gap,find=count=>{const w=count*width+(count-1)*gap,left=loU,right=hiU-w,candidates=[left,right];if(right<left-1e-7)return null;for(const ring of boundary)for(let j=1;j<ring.length;j++){const p=ring[j-1],q=ring[j],dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy);if(len<1e-9)continue;const a=-dy/len,b=dx/len;if(Math.abs(a)>1e-9)for(const side of [-1,1]){const c=a*p[0]+b*p[1]+side*setback-Math.min(0,a*w)-Math.min(0,b*depth);candidates.push((c-b*y)/a);}}for(const x of candidates.sort((a,b)=>a-b))if(x>=left-1e-7&&x<=right+1e-7&&fits(boundary,[x,y,w,depth],setback)&&fits(boundary,[x,y+delta[0],w,depth],setback))return {x,count,width:w};return null;};let low=1,high=initialCols,best=null;while(low<=high){const mid=Math.floor((low+high)/2),found=find(mid);if(found){best=found;low=mid+1;}else high=mid-1;}return best;};
+  const blockAt=(i,rows,startV)=>{const best=strip(rows,startV);if(!best)return null;const depth=rows*ph+(rows-1)*gap,front=finite('단별 전면 높이',cfg.tierOverrides?.[i]?.frontHeight??defaultFront,0,10),rear=front+depth*(tangent-roofAlongV);if(rear<-.000001||Number(cfg.maxPostHeight||0)&&Math.max(front,rear)>Number(cfg.maxPostHeight)+1e-8)return null;const stack=cfg.mode==='direct'?railDepth:baseDepth+railDepth,frontZ=cfg.mode==='direct'?0:front,z=(x,y)=>baseZ([x,startV])+frontZ+stack+(y-startV)*tangent,x=best.x,w=best.width,corners=[[x,startV],[x+w,startV],[x+w,startV+depth],[x,startV+depth]],points3=corners.map(([x,y])=>[x,y,z(x,y)]),actual=points3.map(([x,y,z])=>[x,y+delta[0],z+delta[1]]),footprint=hull([...corners,...actual.map(p=>p.slice(0,2))]),shadow=hull([...footprint,...actual.map(([x,y,z])=>{const d=Math.max(0,(z-baseZ([x,y]))/den);return [x+north[0]*d,y+north[1]*d]})]),panels=[];for(let row=0;row<rows;row++)for(let col=0;col<best.count;col++){const u=x+col*(width+gap),v=startV+row*pitch,points=[[u,v],[u+width,v],[u+width,v+ph],[u,v+ph]];panels.push({points:points.map(world),points3:points.map(([x,y])=>[x,y,z(x,y)]),tier:i,roof:0,face:i});}return {index:i,rows,cols:best.count,rect:[x,startV,w,depth],corners,points3,footprint,shadow,z,frontPost:front,rearPost:rear,panels};};
+  if(!variants){
+   const anchor=(rows,floor,minCols=1)=>{const depth=rows*ph+(rows-1)*gap,margin=Math.max(0,-delta[0]);let lo=1,hi=Math.min(initialCols,minCols),best=null;while(lo<=hi){const n=Math.floor((lo+hi)/2),w=n*width+(n-1)*gap,point=containedAnchor(local,holes,w,depth+Math.abs(delta[0]),setback,floor-margin);if(point){best=[point[0],point[1]+margin];lo=n+1;}else hi=n-1;}return best;};
+   variants=[];
+   if(cfg.layoutMode==='continuous'){for(let rows=maxTotalRows;rows>=1;rows--){const point=anchor(rows,loV,initialCols);if(point){const b=blockAt(0,rows,point[1]);if(b)variants.push([b]);}}}
+   else{const rows=finite('반복 줄 경사방향 패널 수',cfg.panelsPerRack??2,1,8);if(!Number.isSafeInteger(rows))throw Error('반복 줄 패널 수는 1~8 정수로 입력하세요.');for(const minCols of [...new Set([1,Math.max(1,Math.floor(initialCols/2)),initialCols])]){const blocks=packRows({rows,makeBlock:blockAt,anchor,lo:loV,hi:hiV,aisle,shadow:cfg.reserveShadow,minCols});if(blocks.length)variants.push(blocks);}}
+   shadowPackingCache.set(key,variants);if(shadowPackingCache.size>12)shadowPackingCache.delete(shadowPackingCache.keys().next().value);
+  }
+  const selection=choosePrefix(variants,tiers,cfg.autoTiers===true);if(selection)chosen=selection.map(b=>({...b,panels:b.panels.map(p=>({...p,points:p.points.map(q=>[...q]),points3:p.points3.map(q=>[...q])}))}));
+  if(!chosen)throw Error('선택한 줄 수·한 줄 패널 수·30° 음영·경계를 만족하는 반복 배치가 없습니다.');
+  cfg.tiers=chosen.length;cfg.packingCapacity=Math.max(...variants.map(v=>v.length));
+ }else{
  // Maximise whole portrait rows while reserving roof-plane shadow clearance.
  if(cfg.reserveShadow){for(let rows=maxRows;rows>=1;rows--){const blocks=make(rows);if(blocks){chosen=blocks;break}}}else{let bestCount=0;for(let total=maxTotalRows;total>=tiers;total--){const rows=Array.from({length:tiers},(_,i)=>Math.floor(total/tiers)+(i<total%tiers?1:0)),blocks=make(rows,true);if(blocks){const count=blocks.reduce((n,b)=>n+b.panels.length,0);if(count>bestCount){chosen=blocks;bestCount=count;}if(bestCount===initialCols*maxTotalRows)break;}}}
+ }
  if(!chosen)throw Error('30° 남중 그림자·기둥 길이·경계를 만족하는 배치가 없습니다. 단 수, 앞기둥 높이 또는 각도를 낮추세요.');
  const railOffset=finite('C형강 지지 위치 비율',cfg.railOffset,.10,.40);
- const members=[],posts=[],panels=chosen.flatMap(b=>b.panels),stations=(start,len,pitch)=>{const count=Math.max(1,Math.ceil(len/pitch));return Array.from({length:count+1},(_,i)=>start+len*i/count)};
+ const members=[],posts=[],panels=chosen.flatMap(b=>b.panels);if(panels.length>4000)throw Error('작업본은 패널 4,000장 이하로 계산합니다.');const stations=(start,len,pitch)=>{const count=Math.max(1,Math.ceil(len/pitch));return Array.from({length:count+1},(_,i)=>start+len*i/count)};
  for(const b of chosen){const [x,y,w,d]=b.rect,us=stations(x,w,cfg.autoMembers?2*(width+gap):postSpacing),vs=stations(y,d,cfg.autoMembers?2*pitch:baseSpacing),cs=Array.from({length:b.rows},(_,row)=>[y+row*pitch+ph*railOffset,y+row*pitch+ph*(1-railOffset)]).flat();
  if(cfg.mode==='new')for(const u of us)for(const v of vs){const foot=baseZ([u,v]),top=b.z(u,v)-baseDepth-railDepth;posts.push({tier:b.index,length:top-foot,a:[u,v,foot],b:[u,v,top],section:cfg.postSection});}
  if(cfg.mode!=='direct')for(const u of us)members.push({kind:'base',tier:b.index,a:[u,y,b.z(u,y)-railDepth-baseDepth/2],b:[u,y+d,b.z(u,y+d)-railDepth-baseDepth/2],section:cfg.baseSection});
@@ -95,5 +116,5 @@ export function structurePlan(roof,options,settings={}){
  if(cfg.fasteningMode==='clamp'||cfg.connectorJ2==='angle'){const theta=angle*Math.PI/180,lift=(railDepth+(cfg.mode==='direct'?0:baseDepth/2))*(1-Math.cos(theta)),n=[0,-Math.sin(theta),Math.cos(theta)];for(const p of panels)p.points3=p.points3.map(q=>q.map((x,i)=>x+n[i]*lift));}
  if(cfg.fasteningMode==='clamp'){const theta=angle*Math.PI/180,H=finite('패널 프레임 높이 mm',cfg.j3Frame??35,20,60)/1000,n=[0,-Math.sin(theta),Math.cos(theta)];for(const p of panels){p.frameBottomPoints3=p.points3.map(q=>[...q]);p.points3=p.points3.map(q=>q.map((x,i)=>x+n[i]*H));}}
  const panelArea=panels.length*width*length,footArea=chosen.reduce((s,b)=>s+b.rect[2]*b.rect[3],0);
- return {template:{id:'selected-surface',name:'選択'.replace('選択','선택 영역 구조물')},parameters:{...cfg,tilt:angle,height:defaultFront,moduleWidth:width*1000,moduleLength:length*1000,setback,gap:gap*1000},panels,kw:panels.length*watts/1000,watts,mode:'roof',buildings:[],regions:chosen.map(b=>b.corners.map(world)),ridges:[],insets:[],opacity:Math.max(.08,Math.min(.6,Number(cfg.opacity)||.28)),faceSummary:chosen.map(b=>({name:`${b.index+1}단`,tilt:angle,count:b.panels.length,kw:b.panels.length*watts/1000})),measurements:[],structure:{frame:{origin,ex,ey,u,v},cfg:{...cfg,panelTilt:angle},blocks:chosen.map(({z,...b})=>({...b,shadowWorld:b.shadow.map(world)})),posts,members,roof:local.map(([x,y])=>[x,y,baseZ([x,y])]),inset:(frontAnchor(local,0,0,setback,true)||[]).map(([x,y])=>[x,y,baseZ([x,y])]),setback,sunAltitude:30,north,postCount:posts.length,panelArea,footArea,totalBaseLength:members.filter(m=>m.kind==='base').reduce((s,m)=>s+Math.hypot(...m.a.map((v,i)=>v-m.b[i])),0),totalRailLength:members.filter(m=>m.kind==='rail').reduce((s,m)=>s+Math.hypot(...m.a.map((v,i)=>v-m.b[i])),0),warning:cfg.reserveShadow?'30° 남중·정남 태양, 도면 북쪽 기준. 그림자를 지붕면에 투영해 간격을 확보한 보수적 배치입니다. 오전·오후 음영, 주변 장애물, 구조 안전은 별도 검토합니다.':'최대 채움 · 외곽 이격을 적용하고 단 사이에는 패널 간격만 둡니다. 30° 음영 간격을 확보하지 않은 배치입니다.'}};
+ return {template:{id:'selected-surface',name:'選択'.replace('選択','선택 영역 구조물')},parameters:{...cfg,tilt:angle,height:defaultFront,moduleWidth:width*1000,moduleLength:length*1000,setback,gap:gap*1000},panels,kw:panels.length*watts/1000,watts,mode:'roof',buildings:[],regions:chosen.map(b=>b.corners.map(world)),ridges:[],insets:[],opacity:Math.max(.08,Math.min(.6,Number(cfg.opacity)||.28)),faceSummary:chosen.map(b=>({name:`${b.index+1}단`,tilt:angle,count:b.panels.length,kw:b.panels.length*watts/1000})),measurements:[],structure:{packing:cfg.layoutAlgorithm==='shadow-pack-v2'?{algorithm:'shadow-pack-v2',mode:cfg.layoutMode,axis:cfg.axis,panelsPerRack:cfg.layoutMode==='continuous'?'자동':cfg.panelsPerRack??2,solarAltitude:30,northLocal:north,reserveShadow:!!cfg.reserveShadow,method:'실제 경계 접촉 후보·폭 탐색 / SAT 투영 간섭 구간을 벗어나 순차 배치',rows:chosen.map((b,i)=>({row:i+1,panelsAlongSlope:b.rows,columns:b.cols,panels:b.panels.length,depth_m:b.rect[3],frontPost_m:b.frontPost,rearPost_m:b.rearPost,gapBefore_m:i?b.rect[1]-chosen[i-1].rect[1]-chosen[i-1].rect[3]:null,pitchBefore_m:i?b.rect[1]-chosen[i-1].rect[1]:null,rearShadow_m:Math.max(0,Math.max(...b.shadow.map(p=>p[1]))-b.rect[1]-b.rect[3]),frontShadow_m:Math.max(0,b.rect[1]-Math.min(...b.shadow.map(p=>p[1])))}))}:null,frame:{origin,ex,ey,u,v},cfg:{...cfg,panelTilt:angle},blocks:chosen.map(({z,...b})=>({...b,shadowWorld:b.shadow.map(world)})),posts,members,roof:local.map(([x,y])=>[x,y,baseZ([x,y])]),inset:(frontAnchor(local,0,0,setback,true)||[]).map(([x,y])=>[x,y,baseZ([x,y])]),setback,sunAltitude:30,north,postCount:posts.length,panelArea,footArea,totalBaseLength:members.filter(m=>m.kind==='base').reduce((s,m)=>s+Math.hypot(...m.a.map((v,i)=>v-m.b[i])),0),totalRailLength:members.filter(m=>m.kind==='rail').reduce((s,m)=>s+Math.hypot(...m.a.map((v,i)=>v-m.b[i])),0),warning:cfg.reserveShadow?'30° 남중·정남 태양, 도면 북쪽 기준. 그림자를 지붕면에 투영해 간격을 확보한 보수적 배치입니다. 오전·오후 음영, 주변 장애물, 구조 안전은 별도 검토합니다.':'최대 채움 · 외곽 이격을 적용하고 단 사이에는 패널 간격만 둡니다. 30° 음영 간격을 확보하지 않은 배치입니다.'}};
 }
