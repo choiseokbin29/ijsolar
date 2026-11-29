@@ -4,6 +4,7 @@ import {structurePlan} from '../web/structure-plan.mjs';
 import {buildConnections,connectionBom,connectionSample,connectionRequest} from '../web/connections.mjs';
 import {sectionCatalog} from '../web/bracket-connections.mjs';
 import {connectionPreviewParts} from '../web/connection-preview.mjs';
+import {estimateMaterials} from '../web/material-estimate.mjs';
 import {connectionDrawing} from '../web/connection-drawing.mjs';
 const options={width:1.304,length:2.384,gap:.02,setback:.5,watts:730};
 const make=settings=>structurePlan({points:[[0,0],[20,0],[20,30],[0,30]]},options,{tiers:2,...settings});
@@ -14,6 +15,7 @@ for(const postSection of sectionCatalog.post)for(const baseSection of sectionCat
  const [h,w]=baseSection.match(/\d+(?:\.\d+)?/g).map(Number),shell=j.parts.find(p=>p.kind==='connector-shell');
  assert.equal(Number(shell.section.match(/\d+/)[0]),h+14,'socket follows actual selected section + 1mm gap + 6mm wall');
  assert.ok(j.fasteners.length>=4);assert.ok(connectionPreviewParts(r).every(p=>p.faces.flat(2).every(Number.isFinite)));
+ const est=estimateMaterials(r);assert.ok(est.connectorKg>0);assert.equal(est.steelKg,est.memberKg+est.plateKg+est.sleeveKg+est.connectorKg);if(connectorJ4==='socket-t')assert.equal(j.bracket.family,'socket-l','end joints must not masquerade as two-sided T joints');
  const bom=connectionBom(m);assert.equal(bom.filter(p=>p.kind==='조인트 소켓').reduce((n,p)=>n+p.count,0),2*m.joints.filter(j=>j.type==='J4').length);
  assert.deepEqual(connectionBom(buildConnections(structuredClone(r))),bom);
 }
