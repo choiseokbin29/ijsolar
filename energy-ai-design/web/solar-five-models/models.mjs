@@ -1,23 +1,23 @@
 import {mountingOutlineSegments} from '../connection-preview.mjs';
 import {structurePlan} from './structure-plan.mjs';
 export const models=[
- {id:'single',name:'일체형',axis:'depth',tiers:1},
- {id:'long2',name:'장변 방향 · 2단',axis:'width',tiers:2},
- {id:'long3',name:'장변 방향 · 3단',axis:'width',tiers:3},
- {id:'short2',name:'장변 직각 방향 · 2단',axis:'depth',tiers:2},
- {id:'short3',name:'장변 직각 방향 · 3단',axis:'depth',tiers:3}
+ {id:'single',name:'연속형 · 기준선 나란히',axis:'depth',tiers:1,mode:'continuous'},
+ {id:'long2',name:'인삼밭식 · 기준선 직각',axis:'width',tiers:2,mode:'repeated'},
+ {id:'long3',name:'계단식 · 기준선 직각',axis:'width',tiers:3,mode:'stairs'},
+ {id:'short2',name:'인삼밭식 · 기준선 나란히',axis:'depth',tiers:2,mode:'repeated'},
+ {id:'short3',name:'계단식 · 기준선 나란히',axis:'depth',tiers:3,mode:'stairs'}
 ];
 export function buildModel(id,p={}){
  const model=models.find(m=>m.id===id);if(!model)throw Error('모델을 선택하세요.');
- const v={width:46.57,depth:18.85,bearing:0,tilt:15,height:.5,setback:.5,moduleWidth:1304,moduleLength:2384,gap:20,watts:730,postSpacing:2.8,baseSpacing:3,railSpacing:1.2,shadow:true,reverse:false,...p};
+ const v={width:46.57,depth:18.85,bearing:0,tilt:15,height:.5,setback:.5,moduleWidth:1304,moduleLength:2384,gap:20,watts:730,postSpacing:2.8,baseSpacing:3,railSpacing:1.2,shadow:true,reverse:false,panelsPerRack:2,moduleOrientation:'portrait',stairRise:.3,...p};
  for(const k of ['width','depth'])if(!Number.isFinite(v[k])||v[k]<=0)throw Error('건물 길이는 0보다 커야 합니다.');
  if(!Number.isFinite(v.bearing))throw Error('건물 회전각을 확인하세요.');
  const tiers=Number(v.tiers??model.tiers);
  if(!Number.isSafeInteger(tiers)||tiers<1)throw Error('단 수는 1 이상의 정수로 입력하세요.');
  const t=v.bearing*Math.PI/180;
  const roof={points:[[0,0],[v.width,0],[v.width,v.depth],[0,v.depth]].map(([x,y])=>[x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)])};
- const result=structurePlan(roof,{width:v.moduleWidth/1000,length:v.moduleLength/1000,gap:v.gap/1000,setback:v.setback,watts:v.watts},{axis:model.axis,tiers,panelAzimuth:v.azimuth,panelTilt:v.tilt,frontHeight:v.height,reserveShadow:v.shadow,reverse:v.reverse,postSpacing:v.postSpacing,baseSpacing:v.baseSpacing,railSpacing:v.railSpacing});
- return {...result,template:{...model,tiers,name:`${model.axis==='width'?'장변 방향 반복':'장변 직각 방향 반복'} · ${tiers}단`},parameters:{...v,tiers}};
+ const result=structurePlan(roof,{width:v.moduleWidth/1000,length:v.moduleLength/1000,gap:v.gap/1000,setback:v.setback,watts:v.watts},{layoutAlgorithm:'shadow-pack-v3',layoutMode:model.mode,moduleOrientation:v.moduleOrientation,panelsPerRack:v.panelsPerRack,stairRise:v.stairRise,autoTiers:false,axis:model.axis,tiers,panelAzimuth:v.azimuth,panelTilt:v.tilt,frontHeight:v.height,reserveShadow:v.shadow,reverse:v.reverse,postSpacing:v.postSpacing,baseSpacing:v.baseSpacing,railSpacing:v.railSpacing});
+ return {...result,template:{...model,tiers:result.structure.blocks.length,name:model.name+' · '+result.structure.blocks.length+'경사면'},parameters:{...v,...result.parameters,tiers:result.structure.blocks.length}};
 }
 export function segments(r){const s=r.structure,out=[];const ring=(p,layer)=>p.forEach((a,i)=>out.push({a,b:p[(i+1)%p.length],layer}));ring(s.roof,'BUILDING');ring(s.inset||[],'SETBACK');for(const m of s.posts)out.push({...m,layer:'POST'});for(const m of s.members)out.push({...m,layer:m.kind.toUpperCase()});for(const p of r.panels)ring(p.points3,'PANEL');out.push(...mountingOutlineSegments(r));return out;}
 export function dxf(r){

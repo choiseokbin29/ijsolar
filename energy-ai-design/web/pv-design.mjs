@@ -201,7 +201,7 @@ function proposalSiteInfo(){
  return {roadAddress:data?.roadAddress||'',parcelAddress:data?.parcelAddress||parcels[0]?.address||'',parcels,totalLandArea:parcels.reduce((s,p)=>s+p.area,0),buildingArea:roofs.reduce((s,r)=>s+area(r.points),0),source:data?.source||'브이월드 좌표',retrievedAt:data?.retrievedAt||''};
 }
 
-function proposalInstallationDimensions(){const r=roofs[active];if(!r||!layout?.panels?.length)return null;const [a,b]=r.points,t=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(t),s=Math.sin(t),points=layout.panels.flatMap(p=>p.points).map(([x,y])=>[(x-a[0])*c+(y-a[1])*s,-(x-a[0])*s+(y-a[1])*c]),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),depth=Math.max(...ys)-Math.min(...ys);return {width:Math.max(...xs)-Math.min(...xs),depth,slopeDepth:depth/Math.cos(Number(get('pvTilt').value)*Math.PI/180)};}
+function proposalInstallationDimensions(){const r=roofs[active];if(!r||!layout?.panels?.length)return null;const [a,b]=r.points,t=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(t),s=Math.sin(t),points=layout.panels.flatMap(p=>p.points).map(([x,y])=>[(x-a[0])*c+(y-a[1])*s,-(x-a[0])*s+(y-a[1])*c]),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),depth=Math.max(...ys)-Math.min(...ys);return {width:Math.max(...xs)-Math.min(...xs),depth,slopeDepth:depth/Math.cos(Number(layout?.structure?.cfg?.panelTilt??get('pvTilt').value)*Math.PI/180)};}
 
 const structureUI=installStructurePlanner(mapPanel);
 structureConfig=structureUI.getConfig();
