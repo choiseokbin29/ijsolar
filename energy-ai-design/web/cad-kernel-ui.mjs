@@ -1,6 +1,8 @@
 import {designSnapshot,designRevision} from './design-state.mjs';
 const planner=document.getElementById('structurePlanner');
 if(planner){
+ for(const key of ['kernelToleranceMm','fabricationClearanceMm']){const label=planner.querySelector('[data-key="'+key+'"]')?.closest('label');if(label)label.style.display='none'}
+ for(const note of planner.querySelectorAll('.struct-note'))if(note.textContent.includes('정밀 CAD 서버 연결 준비용'))note.textContent='정밀 검사 입력과 결과는 아래 정밀 CAD 서버 창에서 확인하세요. 웹 다각형 교차 검사는 별도로 동작합니다.'; 
  const panel=document.createElement('details');panel.id='cadKernelPanel';
  panel.innerHTML=`<summary>정밀 CAD 서버 · 간섭·제작공차·나사 치수</summary>
  <p>Open CASCADE 솔리드 검사입니다. 현재 설계 부재는 공칭 단면으로 생성하며 접합판·구멍·볼트·나사산은 포함하지 않습니다. 접합부와 실제 나사산은 해당 형상을 포함한 STEP 부품들을 같은 조립 좌표로 올려 검사하세요. 파일은 검사 중에만 처리합니다.</p>
@@ -21,7 +23,7 @@ if(planner){
  <label>수나사 방향<select id="cadExtHand"><option>RH</option><option>LH</option></select></label><label>암나사 방향<select id="cadIntHand"><option>RH</option><option>LH</option></select></label>
  <label>수나사 최소 유효경 mm<input id="cadExtMin" type="number" min="0" step="0.001"></label><label>수나사 최대 유효경 mm<input id="cadExtMax" type="number" min="0" step="0.001"></label>
  <label>암나사 최소 유효경 mm<input id="cadIntMin" type="number" min="0" step="0.001"></label><label>암나사 최대 유효경 mm<input id="cadIntMax" type="number" min="0" step="0.001"></label>
- <label>유효 체결길이 최소 mm<input id="cadEngMin" type="number" min="0" step="0.1"></label><label>유효 체결길이 최대 mm<input id="cadEngMax" type="number" min="0" step="0.1"></label><label>요구 최소 체결길이 mm<input id="cadEngRequired" type="number" min="0.01" step="0.1"></label></div></details>
+ <label>유효 체결길이 최소 mm<input id="cadEngMin" type="number" min="0" step="0.1"></label><label>유효 체결길이 최대 mm<input id="cadEngMax" type="number" min="0" step="0.1"></label><label>요구 최소 체결길이 mm<input id="cadEngRequired" type="number" min="0.01" step="0.01"></label></div></details>
  <button type="button" id="cadDimensions">입력한 공차·나사 치수 검사</button><p id="cadRunStatus" role="status"></p><div id="cadResults" class="struct-scroll"></div><button type="button" id="cadDownload" disabled>검사 결과 JSON 저장</button>`;
  (planner.querySelector('.studio-properties')||planner).append(panel);
  const el=id=>panel.querySelector('#'+id);let last=null;
