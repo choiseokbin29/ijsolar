@@ -15,6 +15,22 @@ const normalizer = 1 - eccentricity/4 - 3*e4/64 - 5*e6/256;
 const second = eccentricity / (1 - eccentricity);
 const foot = (1 - Math.sqrt(1-eccentricity)) / (1 + Math.sqrt(1-eccentricity));
 
+// Hit-test in the viewport, not SVG click targets: pointer capture and redraws
+// replace those targets while a mouse gesture is in progress.
+export function buildingAtPixel(rings,point,project,tolerance=6){
+  for(let index=rings.length-1;index>=0;index--){
+    const ring=rings[index].map(project);let inside=false;
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const a=ring[j],b=ring[i],dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy;
+      const t=length?Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/length)):0;
+      if(Math.hypot(point[0]-a[0]-t*dx,point[1]-a[1]-t*dy)<=tolerance)return index;
+      if((a[1]>point[1])!==(b[1]>point[1])&&point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+    }
+    if(inside)return index;
+  }
+  return -1;
+}
+
 function meridian(latitude) {
   return a * (normalizer*latitude
     - (3*eccentricity/8 + 3*e4/32 + 45*e6/1024)*Math.sin(2*latitude)
@@ -151,7 +167,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     }
     for(const ring of [...visible.regions,...(visible.draft.length?[visible.draft]:[])]){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polyline',{points:[...pts,...(ring.length>2?[pts[0]]:[])].map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ff546b','stroke-width':2}));for(const [cx,cy]of pts)solar.push(svgElement('circle',{cx,cy,r:4,fill:'#ff546b',stroke:'white'}));}
     if(solarLayout.mode==='roof')for(const [ri,ring]of visible.regions.entries())for(let j=0;j<ring.length;j++){const a=ring[j],b=ring[(j+1)%ring.length],p=project(world([(a[0]+b[0])/2,(a[1]+b[1])/2])),m=solarLayout.measurements?.[ri*4+j],value=m?.slope??Math.hypot(a[0]-b[0],a[1]-b[1]);const label=svgElement('text',{x:p[0],y:p[1]-6,fill:'#ffffff',stroke:'#12362f','stroke-width':3,'paint-order':'stroke','text-anchor':'middle','font-size':13});label.textContent=value.toFixed(2)+'m';solar.push(label);}
-    for(const [index,ring] of visible.candidates.entries()){const pts=ring.map(p=>project(world(p)));const shape=svgElement('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'transparent',stroke:'#ffd157','stroke-width':2,'stroke-dasharray':'5 4','pointer-events':'all',style:'cursor:pointer','aria-label':'건물 '+(index+1)+' 선택'});shape.onclick=e=>{e.stopPropagation();window.dispatchEvent(new CustomEvent('site-building-select',{detail:index}))};solar.push(shape);}
+    for(const [index,ring] of visible.candidates.entries()){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'transparent',stroke:'#ffd157','stroke-width':2,'stroke-dasharray':'5 4','pointer-events':'none','aria-label':'건물 '+(index+1)+' 선택'}));}
     for(const ring of solarLayout.inset50mm||[]){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#39e8ff','stroke-width':2,'stroke-dasharray':'3 3'}));}
     if(buildingLines)for(const ring of solarLayout.insets||[]){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ffffff','stroke-width':2,'stroke-dasharray':'6 4'}));}
     for(const ring of visible.ridges){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ffe051','stroke-width':3}));}
@@ -590,6 +606,8 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
       const size=256*2**zoom;
       center=[pinch.anchor[0]-gesture.x/size,pinch.anchor[1]-gesture.y/size];
     } else if (pan) {
+      // Once dragged, returning to the start must not become a building click.
+      if(Math.hypot(event.clientX-pan.x,event.clientY-pan.y)>=(roofPicking?16:8))pan.canTap=false;
       const size=256*2**zoom;
       center=[pan.center[0]-(event.clientX-pan.x)/size,pan.center[1]-(event.clientY-pan.y)/size];
     }
@@ -612,6 +630,12 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     const tapped=finishPointer(event,true);
     if(tapped&&roofPicking&&crosshairMode)return;
     if(tapped&&roofPicking){const box=viewport.getBoundingClientRect(),size=256*2**zoom,x=event.clientX-box.left-viewport.clientLeft,y=event.clientY-box.top-viewport.clientTop;window.dispatchEvent(new CustomEvent('site-map-point',{detail:projectedFromWorld([center[0]+(x-viewport.clientWidth/2)/size,center[1]+(y-viewport.clientHeight/2)/size])}));return;}
+    if(tapped&&buildingLines){
+      const box=viewport.getBoundingClientRect(),size=256*2**zoom;
+      const project=pixelProjection(size,center[0]*size-viewport.clientWidth/2,center[1]*size-viewport.clientHeight/2);
+      const index=buildingAtPixel(solarLayout.candidates||[],[event.clientX-box.left-viewport.clientLeft,event.clientY-box.top-viewport.clientTop],p=>project(world(p)));
+      if(index>=0){window.dispatchEvent(new CustomEvent('site-building-select',{detail:index}));return;}
+    }
     if (!tapped || !outlines.checked) return;
     const box = viewport.getBoundingClientRect();
     const size = 256*2**zoom;
