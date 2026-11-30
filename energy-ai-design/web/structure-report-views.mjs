@@ -3,7 +3,7 @@ import {memberSolids} from './member-solids.mjs';
 // Render the same complete model off-screen; never insert hundreds of thousands
 // of bolt polygons into the live DOM just to capture five report views.
 export async function structureReportViews(r,onProgress=()=>{}){
- const s=r.structure,vertices=[...s.roof,...s.posts.flatMap(p=>[p.a,p.b]),...r.panels.flatMap(p=>p.points3)];
+ const s=r.structure,vertices=[...(s.roofPolygons||[s.roof]).flat(),...s.posts.flatMap(p=>[p.a,p.b]),...r.panels.flatMap(p=>p.points3)];
  if(!vertices.length)throw Error('구조물 좌표가 없습니다.');
  const center=[0,1,2].map(k=>(Math.min(...vertices.map(p=>p[k]))+Math.max(...vertices.map(p=>p[k])))/2);
  const parts=s.cfg.showConnections!==false?connectionPreviewParts(r):[],solids=s.cfg.solidMembers?memberSolids(r).parts:[],views={},images=[];
@@ -15,7 +15,7 @@ export async function structureReportViews(r,onProgress=()=>{}){
   const poly=(points,fill,stroke,alpha=1)=>{ctx.beginPath();for(const [i,p]of points.entries()){const q=to(p);i?ctx.lineTo(...q):ctx.moveTo(...q);}ctx.closePath();ctx.globalAlpha=alpha;ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=.6;ctx.stroke();ctx.globalAlpha=1;};
   const line=(a,b,color,width=1)=>{ctx.beginPath();ctx.moveTo(...to(a));ctx.lineTo(...to(b));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();};
   const label=(p,text)=>{const q=to(p);ctx.font='16px sans-serif';ctx.strokeStyle='white';ctx.lineWidth=4;ctx.strokeText(text,q[0]+5,q[1]-7);ctx.fillStyle='#163d36';ctx.fillText(text,q[0]+5,q[1]-7);};
-  poly(s.roof,'#c4e3d4','#14634d',.6);
+  for(const roof of s.roofPolygons||[s.roof])poly(roof,'#c4e3d4','#14634d',.6);
   for(const p of s.posts)line(p.a,p.b,'#6a7787',3);
   for(const m of s.members)line(m.a,m.b,m.kind==='base'?'#cc8137':'#108c87',m.kind==='base'?4:2);
   for(const p of [...r.panels].sort((a,b)=>projection(b.points3[0])[2]-projection(a.points3[0])[2]))poly(p.points3,'#2689ce','#17638a',r.opacity??.8);
