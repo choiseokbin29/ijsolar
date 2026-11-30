@@ -31,3 +31,56 @@ body main .placement-fields select{max-width:220px!important}
 body main #structurePlanner{min-width:0!important;max-width:100%!important}
 }
 }
+
+/* Work-step navigation, product forms and narrow-screen touch targets. */
+@media screen {
+body main .studio-nav{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px!important}
+body main .studio-nav button{min-height:42px!important;white-space:normal;font-weight:700}
+body main #productLibrary .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+body main #productLibrary label{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}
+body main #productLibrary :is(input,select,textarea){width:100%;min-width:0;box-sizing:border-box}
+body main #productLibrary .product-actions{display:flex;flex-wrap:wrap;gap:7px;margin-block:8px}
+body main #productLibrary .product-actions button{flex:1 1 145px;min-width:0}
+body main #productLibrary #productFieldHelp{color:#345f54}
+body main #productLibrary summary,body main #placementSettings summary{color:#174f41;background:#edf5f1;border:1px solid #b6cec3;border-radius:6px;font-weight:700;cursor:pointer;min-height:36px;box-sizing:border-box;display:list-item}
+body main #placementSettings{border:0;padding:0!important;margin:4px 0!important;min-width:0}
+body main #placementSettings .placement-fields{padding:5px 0}
+body main #productLibrary [hidden]{display:none!important}
+body main :is(#roofSurfaceDesign,#roofObstacleTools,#structurePlanner,#customerProposalDownload,#productLibrary){scroll-margin-top:12px}
+body main :is(#roofSurfaceDesign,#roofObstacleTools) label{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;max-width:100%}
+body main :is(#roofSurfaceDesign,#roofObstacleTools) input[type=number]{width:92px}
+body main #roofObstacleTools #obstacleList label{display:flex!important;align-items:center;min-height:32px}
+body main #baseMapControls :is(button,select){min-height:42px!important;touch-action:manipulation}
+body main #baseMapViewport{touch-action:none}
+body main #structurePlanner .studio-stage,body main #structurePlanner .studio-properties{min-width:0;max-width:100%}
+body main #structurePlanner :is(.sl-scroll,#cpPurchase,#cwLocations,#cwParts,#mdHoles){overflow-x:auto;max-width:100%}
+@media(max-width:700px){
+body main .studio-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+body main .studio-nav button{min-height:44px!important;font-size:14px!important;padding:7px 3px!important}
+body main #query,body main :is(#placementDock,#roofSurfaceDesign,#roofObstacleTools,#productLibrary,#shadowLayoutWorkshop) :is(input:not([type=checkbox]):not([type=range]),select,textarea){font-size:16px!important}
+body main :is(#search,#placementDock,#roofSurfaceDesign,#roofObstacleTools,#productLibrary,#shadowLayoutWorkshop) button{min-height:44px!important;white-space:normal}
+body main #placementDock .design-toolbar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important}
+body main #placementDock .design-toolbar>label{grid-column:1/-1!important;width:100%;min-width:0}
+body main #placementDock .design-toolbar>button{width:100%!important;min-width:0}
+body main #placementDock #buildingList{max-height:128px!important;flex-wrap:wrap}
+body main #placementDock #buildingList button{min-height:44px!important;flex:1 1 100%}
+body main #placementSettings .placement-fields{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important}
+body main #placementSettings .placement-fields label{flex-direction:column;align-items:stretch;min-width:0;white-space:normal;font-size:13px!important}
+body main #placementSettings .placement-fields label:first-child{grid-column:1/-1}
+body main #placementSettings .placement-fields :is(input[type=number],select){width:100%!important;max-width:none!important;min-height:44px!important}
+body main #placementSettings #pvAngleSlider{grid-column:1/-1;width:100%}
+body main #placementSettings summary{min-height:44px;font-size:13px!important;white-space:normal;overflow-wrap:anywhere}
+body main #productLibrary .product-grid{gap:7px}
+body main #productLibrary .product-grid label{font-size:13px!important}
+body main #productLibrary :is(input,select){min-height:44px!important}
+body main #productLibrary .product-actions button{flex:1 1 120px}
+body main #roofSurfaceDesign [data-gable]:not([hidden]){display:flex;flex-wrap:wrap;gap:6px}
+body main #roofSurfaceDesign .roof-view svg{height:auto!important;max-width:100%}
+body main #roofObstacleTools #obstacleList label{min-height:44px}
+body main #structurePlanner .studio-properties,body main #structurePlanner .studio-stage{max-width:100%;width:100%;overflow-x:auto}
+body main #structurePlanner .studio-stage #structureScene{height:clamp(300px,54svh,540px)!important}
+body main #baseMapViewport{height:clamp(300px,55svh,620px)!important}
+body main #parcelBaseMap.expanded-design #baseMapViewport{height:100%!important}
+}
+@media(max-width:360px){body main #productLibrary .product-grid{grid-template-columns:1fr}}
+}
