@@ -1,3 +1,4 @@
+import {detectObstacleCandidates} from './roof-obstacles.mjs';
 import {detectRoofCandidates} from './roof-detect.mjs';
 import {visibleBoundaryLayers} from './boundary-layers.mjs';
 import {request} from './parcel.mjs';
@@ -168,6 +169,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     for(const ring of [...visible.regions,...(visible.draft.length?[visible.draft]:[])]){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polyline',{points:[...pts,...(ring.length>2?[pts[0]]:[])].map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ff546b','stroke-width':2}));for(const [cx,cy]of pts)solar.push(svgElement('circle',{cx,cy,r:4,fill:'#ff546b',stroke:'white'}));}
     if(solarLayout.mode==='roof')for(const [ri,ring]of visible.regions.entries())for(let j=0;j<ring.length;j++){const a=ring[j],b=ring[(j+1)%ring.length],p=project(world([(a[0]+b[0])/2,(a[1]+b[1])/2])),m=solarLayout.measurements?.[ri*4+j],value=m?.slope??Math.hypot(a[0]-b[0],a[1]-b[1]);const label=svgElement('text',{x:p[0],y:p[1]-6,fill:'#ffffff',stroke:'#12362f','stroke-width':3,'paint-order':'stroke','text-anchor':'middle','font-size':13});label.textContent=value.toFixed(2)+'m';solar.push(label);}
     for(const [index,ring] of visible.candidates.entries()){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'transparent',stroke:'#ffd157','stroke-width':2,'stroke-dasharray':'5 4','pointer-events':'none','aria-label':'건물 '+(index+1)+' 선택'}));}
+    for(const o of solarLayout.obstacles||[]){const pts=o.points.map(p=>project(world(p)));solar.push(svgElement('polygon',{'data-obstacle':o.confirmed?'confirmed':'candidate',points:pts.map(p=>p.join(',')).join(' '),fill:o.confirmed?'#e65445':'#ffc34c','fill-opacity':'.35',stroke:o.confirmed?'#b82917':'#d58b00','stroke-width':2,'stroke-dasharray':o.confirmed?'':'5 3','pointer-events':'none'}));}
     for(const ring of solarLayout.inset50mm||[]){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#39e8ff','stroke-width':2,'stroke-dasharray':'3 3'}));}
     if(buildingLines)for(const ring of solarLayout.insets||[]){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ffffff','stroke-width':2,'stroke-dasharray':'6 4'}));}
     for(const ring of visible.ridges){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ffe051','stroke-width':3}));}
@@ -255,13 +257,13 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     });
   }
 
-  async function reportMaps({detect=false,proposal=false}={}) {
+  async function reportMaps({detect=false,proposal=false,obstacles=null}={}) {
     if (!features.length) return null;
     // Report framing is independent of the phone viewport and live GPS pan.
     const width = detect?2000:1000, height = detect?1520:760;
     let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
     const roofProposal=proposal&&solarLayout.mode==='roof';
-    const frame=roofProposal&&solarLayout.regions?.length?solarLayout.regions.map(r=>r.map(world)):features.flatMap(f=>f.polygons.flat());
+    const frame=obstacles?[obstacles.map(world)]:roofProposal&&solarLayout.regions?.length?solarLayout.regions.map(r=>r.map(world)):features.flatMap(f=>f.polygons.flat());
     for (const ring of frame) for (const [x,y] of ring) {
       minX=Math.min(minX,x); maxX=Math.max(maxX,x);
       minY=Math.min(minY,y); maxY=Math.max(maxY,y);
@@ -311,10 +313,10 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     if(detect){
       const sample=document.createElement('canvas');sample.width=width;sample.height=height;const sc=sample.getContext('2d');sc.drawImage(canvas,0,0,width,height);
       const maskCanvas=document.createElement('canvas');maskCanvas.width=width;maskCanvas.height=height;const mc=maskCanvas.getContext('2d');mc.fillStyle='white';
-      for(const feature of features)for(const polygon of feature.polygons){mc.beginPath();for(const ring of polygon){ring.forEach(([x,y],i)=>{const px=x*size-left,py=y*size-top;i?mc.lineTo(px,py):mc.moveTo(px,py)});mc.closePath()}mc.fill('evenodd')}
+      for(const feature of (obstacles?[{polygons:[[obstacles.map(world)]]}]:features))for(const polygon of feature.polygons){mc.beginPath();for(const ring of polygon){ring.forEach(([x,y],i)=>{const px=x*size-left,py=y*size-top;i?mc.lineTo(px,py):mc.moveTo(px,py)});mc.closePath()}mc.fill('evenodd')}
       const md=mc.getImageData(0,0,width,height).data,mask=new Uint8Array(width*height);for(let i=0;i<mask.length;i++)mask[i]=md[i*4+3]?1:0;
-      const pixels=sc.getImageData(0,0,width,height);let detected;if(typeof Worker==='undefined')detected=detectRoofCandidates(pixels,{mask,minArea:100});else detected=await new Promise((resolve,reject)=>{const worker=new Worker('/roof-detect-worker.mjs',{type:'module'}),timer=setTimeout(()=>{worker.terminate();reject(Error('사진 분석 시간이 초과됐습니다. 다시 시도하세요.'))},45000);worker.onmessage=({data})=>{clearTimeout(timer);worker.terminate();data.error?reject(Error(data.error)):resolve(data.proposals)};worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(Error('사진 분석을 시작하지 못했습니다. 새로고침 후 다시 시도하세요.'))};worker.postMessage({image:{data:pixels.data,width,height},mask},[pixels.data.buffer,mask.buffer])});const proposals=detected.map(candidate=>({...candidate,points:candidate.points.map(([x,y])=>projectedFromWorld([(left+x)/size,(top+y)/size]))}));
-      return {proposals,source:'항공영상 색상·외곽 분석',zoom:z};
+      const pixels=sc.getImageData(0,0,width,height);const p0=projectedFromWorld([left/size,top/size]),p1=projectedFromWorld([(left+1)/size,top/size]),metresPerPixel=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);let detected;if(typeof Worker==='undefined')detected=obstacles?detectObstacleCandidates(pixels,{mask,metresPerPixel}):detectRoofCandidates(pixels,{mask,minArea:100});else detected=await new Promise((resolve,reject)=>{const worker=new Worker('/roof-detect-worker.mjs',{type:'module'}),timer=setTimeout(()=>{worker.terminate();reject(Error('사진 분석 시간이 초과됐습니다. 다시 시도하세요.'))},45000);worker.onmessage=({data})=>{clearTimeout(timer);worker.terminate();data.error?reject(Error(data.error)):resolve(data.proposals)};worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(Error('사진 분석을 시작하지 못했습니다. 새로고침 후 다시 시도하세요.'))};worker.postMessage({image:{data:pixels.data,width,height},mask,obstacles:!!obstacles,metresPerPixel},[pixels.data.buffer,mask.buffer])});const proposals=detected.map(candidate=>({...candidate,points:candidate.points.map(([x,y])=>projectedFromWorld([(left+x)/size,(top+y)/size]))}));
+      return {proposals,source:obstacles?'선택 지붕 항공영상 대비 분석':'항공영상 색상·외곽 분석',zoom:z,metresPerPixel};
     }
     function snapshot() {
       ctx.save();
@@ -685,5 +687,6 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   window.addEventListener('parcel-plan-clear',()=>{preparedRoofPhoto=null;photoRevision++});
   window.addEventListener('site-photo-edit',async({detail})=>{const revision=++photoRevision;preparedRoofPhoto=null;try{fitFeatures();changeZoom(1);const result=await reportMaps({detect:true});if(revision!==photoRevision)return;preparedRoofPhoto=result;window.dispatchEvent(new CustomEvent('site-photo-ready',{detail:{revision:detail.revision,ok:true,width:2000,height:1520}}))}catch(error){if(revision!==photoRevision)return;window.dispatchEvent(new CustomEvent('site-photo-ready',{detail:{revision:detail.revision,error:error.message||'확대 사진 합성 실패'}}))}});
   window.addEventListener('site-roof-detect',({detail})=>{window.dispatchEvent(new CustomEvent('site-roof-proposals',{detail:{...(preparedRoofPhoto||{error:'확대 사진 편집을 먼저 누르세요.'}),revision:detail.revision}}))});
+  window.addEventListener('site-obstacle-detect',async({detail})=>{try{const result=await reportMaps({detect:true,obstacles:detail.points});window.dispatchEvent(new CustomEvent('site-obstacle-result',{detail:{...result,revision:detail.revision}}))}catch(e){window.dispatchEvent(new CustomEvent('site-obstacle-result',{detail:{error:e.message,revision:detail.revision}}))}});
   return {update,reportMaps};
 }
