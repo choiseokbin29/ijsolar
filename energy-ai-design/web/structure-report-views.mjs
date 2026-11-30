@@ -21,7 +21,7 @@ export async function structureReportViews(r,onProgress=()=>{}){
   for(const p of [...r.panels].sort((a,b)=>projection(b.points3[0])[2]-projection(a.points3[0])[2]))poly(p.points3,'#2689ce','#17638a',r.opacity??.8);
   for(const part of solids)for(const face of part.faces)poly(face,part.kind==='bolt'?'#334454':part.kind==='plate'?'#b79256':'#8497a0','#354c56',.8);
   for(const part of parts)for(const face of part.faces)poly(face,part.kind==='plate'?'#d1af68':'#425b6c','#41575a',.95);
-  for(let i=0;i<s.blocks.length-1;i++){const a=s.blocks[i],b=s.blocks[i+1],p=[a.rect[0],a.rect[1]+a.rect[3],0],q=[a.rect[0],b.rect[1],0];line(p,q,'#a23b32');label(p.map((v,k)=>(v+q[k])/2),(b.rect[1]-a.rect[1]-a.rect[3]).toFixed(3)+'m gap');}
+  for(let i=0;!r.mixed&&i<s.blocks.length-1;i++){const a=s.blocks[i],b=s.blocks[i+1],p=[a.rect[0],a.rect[1]+a.rect[3],0],q=[a.rect[0],b.rect[1],0];line(p,q,'#a23b32');label(p.map((v,k)=>(v+q[k])/2),(b.rect[1]-a.rect[1]-a.rect[3]).toFixed(3)+'m gap');}
   for(const block of s.blocks){const posts=s.posts.filter(p=>p.tier===block.index);for(const p of [posts[0],posts.at(-1)].filter(Boolean))label(p.b,(p.length??Math.hypot(...p.a.map((v,i)=>v-p.b[i]))).toFixed(3)+'m');}
   for(const [kind,id]of [['post','P1'],['base','B1'],['rail','C1']]){const m=kind==='post'?s.posts[0]:s.members.find(m=>m.kind===kind);if(m)label(m.b,id+' '+m.section);}
   ctx.font='20px sans-serif';ctx.fillStyle='#244e4b';ctx.fillText(view+' · '+r.panels.length+' panels · REV '+(r.designRevision??''),20,30);
