@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {captureSharedDesign} from '../web/solar-five-models/shared.mjs';
+let live={designRevision:8,structure:{posts:[{}]},panels:[{id:1}]};
+const metadata={title:'A',address:'장원남산길 11'};
+const snap=captureSharedDesign(()=>structuredClone(live),metadata);
+metadata.address='장원남산길 12';live.panels[0].id=2;
+assert.equal(snap.details.address,'장원남산길 11');
+assert.equal(snap.result.panels[0].id,1);
+snap.assertCurrent();
+live.designRevision++;
+assert.throws(()=>snap.assertCurrent(),/설계가 변경/);
+live=null;assert.throws(()=>snap.assertCurrent(),/설계가 변경/);
+assert.throws(()=>captureSharedDesign(()=>null,{}),/유효한 구조물/);
+let standalone={structure:{posts:[]},panels:[]};
+const s=captureSharedDesign(()=>standalone,{address:'A'});
+s.assertCurrent();standalone={...standalone};
+assert.throws(()=>s.assertCurrent(),/설계가 변경/);
+console.log('공용 저장 스냅샷: 주소/제목 고정, 개정·무효화·독립 모델 검증 통과');
