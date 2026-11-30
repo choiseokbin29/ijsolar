@@ -584,8 +584,16 @@ function show(data) {
 }
 const addressPair=document.createElement('div');addressPair.id='addressPair';addressPair.hidden=true;addressPair.style.cssText='margin:10px 0;padding:12px;border:1px solid #b7cec3;border-radius:8px;background:#f5faf7';
 byId('search').after(addressPair);
-window.addEventListener('site-address-resolved',({detail})=>{addressPair.replaceChildren();for(const [label,value] of [['도로명주소',detail.roadAddress],['지번주소',detail.parcelAddress]]){if(!value)continue;const line=document.createElement('p');line.style.margin='5px 0';const title=document.createElement('strong');title.textContent=label+' ';line.append(title,document.createTextNode(value));addressPair.append(line)}addressPair.hidden=false;});
-byId('query').addEventListener('input',()=>{addressPair.hidden=true;});
+window.addEventListener('site-address-resolved',({detail})=>{if(detail.query!==byId('query').value.trim().replace(/\s+/g,' '))return;addressPair.replaceChildren();for(const [label,value] of [['도로명주소',detail.roadAddress],['지번주소',detail.parcelAddress]]){if(!value)continue;const line=document.createElement('p');line.style.margin='5px 0';const title=document.createElement('strong');title.textContent=label+' ';line.append(title,document.createTextNode(value));addressPair.append(line)}addressPair.hidden=false;});
+byId('query').addEventListener('input',()=>{
+  addressPair.hidden=true;
+  // Invalidate even an in-flight lookup, before it has produced parcel data.
+  resetLookup();
+  current=undefined; marks=[]; polygons=[]; boundaryPoints=[];
+  selectedParcels.clear();
+  window.dispatchEvent(new CustomEvent('parcel-plan-clear'));
+  byId('status').textContent='주소가 변경됐습니다. 입력한 주소로 필지·설계 조회를 실행하세요.';
+});
 function showAddressStatus(message) { byId('addressStatus').textContent=message;byId('addressStatus').hidden=!message; }
 
 byId('search').onsubmit = async event => {
