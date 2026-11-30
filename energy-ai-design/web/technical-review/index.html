@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10243e">
+  <title>에너지AI 기술검토</title>
+  <link rel="icon" type="image/webp" href="./icon.webp">
+  <link rel="apple-touch-icon" href="./icon.webp">
+  <link rel="stylesheet" href="./workspace.css">
+  <script type="module" src="./workspace.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#workspace">작업 영역으로 이동</a>
+  <header class="app-header">
+    <a class="brand" href="./"><img src="./icon.webp" alt="" width="48" height="48"><span><strong>에너지AI <b>기술검토</b></strong><small>ENERGY AI · TECHNICAL REVIEW</small></span></a>
+    <span class="stage-tag">2단계 · 작업 화면</span>
+    <a class="design-link" href="/">에너지설 열기 <span aria-hidden="true">↗</span></a>
+  </header>
+  <main id="workspace">
+    <section class="project-bar" aria-label="현재 검토 현장">
+      <div><span class="eyebrow">REVIEW WORKSPACE</span><h1 id="site-heading">새 기술검토</h1><p id="site-address">공용폴더에서 원본 설계자료를 선택할 예정입니다.</p></div>
+      <dl class="project-facts"><div><dt>원본 설계</dt><dd>미선택</dd></div><div><dt>설계 버전</dt><dd>—</dd></div><div><dt>검토 상태</dt><dd><span class="badge">자료 대기</span></dd></div></dl>
+    </section>
+    <div class="scope-note"><span class="dot"></span><p><strong>작업 화면 구성 단계입니다.</strong> 분야별 입력과 탭 전환을 사용할 수 있습니다. 공용폴더 연결·자료 미리보기는 다음 단계에서 연결합니다.</p></div>
+    <div class="workspace-grid">
+      <aside class="source-panel panel" aria-labelledby="source-title">
+        <div class="panel-heading"><span class="eyebrow">SOURCE</span><h2 id="source-title">공용자료</h2><p>같은 현장의 원본을 연결합니다.</p></div>
+        <label class="search-label" for="source-search">주소·현장명 검색</label><input id="source-search" type="search" placeholder="3단계에서 연결" disabled>
+        <button class="primary source-load" type="button" disabled>공용폴더에서 불러오기</button><p class="helper">공용폴더 연결 예정 · 3단계</p>
+        <div class="source-empty"><span class="folder-icon" aria-hidden="true">▱</span><h3>연결된 자료가 없습니다</h3><p>설계 JSON·도면·사양서를 선택하면 여기에 표시됩니다.</p></div>
+        <div class="source-summary"><h3>원본 자료 구성</h3><ul><li><span>설계 JSON</span><span>미연결</span></li><li><span>CAD · SKP</span><span>미연결</span></li><li><span>PDF · 이미지</span><span>미연결</span></li><li><span>사양서 · 근거자료</span><span>미연결</span></li></ul></div>
+        <div class="source-foot">원본은 보존하고<br>검토 조건을 별도로 작성합니다.</div>
+      </aside>
+      <section class="preview-panel panel" aria-labelledby="preview-title">
+        <div class="preview-top"><div><span class="eyebrow">DESIGN REFERENCE</span><h2 id="preview-title">설계자료 미리보기</h2></div><span class="readonly">원본 참조</span></div>
+        <div class="view-tabs" role="tablist" aria-label="자료 보기"><button id="view-drawing" role="tab" aria-selected="true" aria-controls="preview-drawing" tabindex="0" type="button">도면</button><button id="view-model" role="tab" aria-selected="false" aria-controls="preview-model" tabindex="-1" type="button">3D 모델</button><button id="view-source" role="tab" aria-selected="false" aria-controls="preview-source" tabindex="-1" type="button">원본 정보</button></div>
+        <div id="preview-drawing" class="preview-canvas" role="tabpanel" aria-labelledby="view-drawing"><div class="empty-view"><span class="drawing-icon" aria-hidden="true">⌗</span><h3>설계 도면을 기다리고 있습니다</h3><p>공용폴더 자료를 연결한 후<br>선택한 현장의 도면을 이곳에서 확인합니다.</p><span class="empty-chip">현재 표시된 설계 없음</span></div></div>
+        <div id="preview-model" class="preview-canvas" role="tabpanel" aria-labelledby="view-model" hidden><div class="empty-view"><span class="drawing-icon" aria-hidden="true">◇</span><h3>연결된 3D 모델이 없습니다</h3><p>CAD·SKP 원본 연결과 미리보기는<br>지원 형식을 확인한 뒤 구현합니다.</p><span class="empty-chip">미리보기 연결 예정</span></div></div>
+        <div id="preview-source" class="source-info" role="tabpanel" aria-labelledby="view-source" hidden><h3>원본 식별 정보</h3><dl><div><dt>현장·건물 식별자</dt><dd>미연결</dd></div><div><dt>설계 번호·버전</dt><dd>미연결</dd></div><div><dt>좌표계·단위</dt><dd>미확인</dd></div><div><dt>원본 대조번호</dt><dd>미연결</dd></div></dl><p class="helper">직접 작성한 검토 제목과 원본 설계의 식별 정보는 별도로 관리합니다.</p></div>
+        <div class="quantity-strip"><div><span>패널</span><strong>— <small>장</small></strong></div><div><span>설비용량</span><strong>— <small>kW</small></strong></div><div><span>부재</span><strong>— <small>개</small></strong></div><div><span>접합부</span><strong>— <small>개</small></strong></div></div>
+      </section>
+      <section class="review-panel panel" aria-labelledby="review-title">
+        <div class="panel-heading"><span class="eyebrow">REVIEW CONDITIONS</span><h2 id="review-title">검토 조건 입력</h2><p>원본에 없는 조건과 근거를 보완합니다.</p></div>
+        <form id="review-form">
+          <fieldset class="common-fields"><legend>검토 기본정보</legend><label>검토 제목<input name="reviewTitle" maxlength="200" placeholder="예: 일죽 발전소 기술검토"></label><label>현장 주소<input name="siteAddress" maxlength="300" placeholder="원본 연결 전 직접 작성 가능"></label></fieldset>
+          <div class="review-tabs" role="tablist" aria-label="검토 분야"><button id="tab-structural" role="tab" aria-selected="true" aria-controls="panel-structural" tabindex="0" type="button">구조검토</button><button id="tab-electrical" role="tab" aria-selected="false" aria-controls="panel-electrical" tabindex="-1" type="button">전기검토</button><button id="tab-grid" role="tab" aria-selected="false" aria-controls="panel-grid" tabindex="-1" type="button">계통연계</button></div>
+          <div id="panel-structural" class="discipline" role="tabpanel" aria-labelledby="tab-structural">
+            <div class="discipline-heading"><h3>구조 검토조건</h3><span>입력 작성</span></div>
+            <label>기존 건물·지붕 구조<select name="roofStructure"><option value="">선택하지 않음</option><option>철골 구조</option><option>철근콘크리트 구조</option><option>기타·추가 확인</option></select></label>
+            <div class="field-pair"><label>강재 등급<input name="steelGrade" placeholder="재료 성적서 기준"></label><label>지지·구속 조건<input name="supportConditions" placeholder="도면·실측 기준"></label></div>
+            <label>하중·조합·적용 기준<textarea name="loadBasis" rows="3" placeholder="풍하중·적설하중, 기준 판본과 근거를 작성하세요."></textarea></label>
+            <details><summary>접합·기초와 추가 근거</summary><label>볼트·앵커·모재 조건<textarea name="connectionBasis" rows="3" placeholder="제품 규격·매입 조건·모재와 근거자료"></textarea></label><label>현장 확인 메모<textarea name="structuralNotes" rows="3"></textarea></label></details>
+          </div>
+          <div id="panel-electrical" class="discipline" role="tabpanel" aria-labelledby="tab-electrical" hidden>
+            <div class="discipline-heading"><h3>전기 검토조건</h3><span>입력 작성</span></div>
+            <label>패널 모델·명판<input name="moduleModel" placeholder="제조사·모델명"></label><label>인버터 모델·명판<input name="inverterModel" placeholder="제조사·모델명"></label>
+            <div class="field-pair"><label>설계 최저온도 (°C)<input name="minimumTemperature" type="number" step="any" placeholder="미입력"></label><label>설계 최고온도 (°C)<input name="maximumTemperature" type="number" step="any" placeholder="미입력"></label></div>
+            <label>스트링·MPPT 구성<textarea name="stringBasis" rows="3" placeholder="원본 구성과 추가 확인할 조건"></textarea></label>
+            <details><summary>전선·보호장치·접지</summary><label>규격·길이·포설 및 보호 조건<textarea name="electricalNotes" rows="4" placeholder="전선·차단기·퓨즈·SPD·접지 자료와 출처"></textarea></label></details>
+          </div>
+          <div id="panel-grid" class="discipline" role="tabpanel" aria-labelledby="tab-grid" hidden>
+            <div class="discipline-heading"><h3>계통연계 검토조건</h3><span>입력 작성</span></div>
+            <label>실제 접속점<input name="connectionPoint" placeholder="한전 제공 접속점·회선"></label>
+            <div class="field-pair"><label>변압기 용량 (kVA)<input name="transformerKva" type="number" min="0" step="any" placeholder="미입력"></label><label>연계 전압 (kV)<input name="connectionKv" type="number" min="0" step="any" placeholder="미입력"></label></div>
+            <label>선로·임피던스·계전 설정<textarea name="gridBasis" rows="4" placeholder="실제 계통자료와 보호장치 조건"></textarea></label>
+            <label>관계기관 제공 조건·출처<textarea name="gridNotes" rows="3" placeholder="제공기관·자료명·기준일"></textarea></label>
+          </div>
+          <div class="input-status"><span class="dot"></span><p id="input-status" role="status" aria-live="polite">조건을 입력하면 이 탭에서 임시 보관합니다.</p></div>
+          <div class="review-actions"><button class="secondary" type="reset">입력 초기화</button><button class="primary" type="button" disabled>계산 연결 예정</button></div>
+          <p class="helper storage-note">임시 입력은 현재 브라우저 탭에만 보관됩니다. 영구 저장·복원은 5단계에서 연결합니다.</p>
+        </form>
+      </section>
+    </div>
+    <section class="result-panel panel" aria-labelledby="result-title"><div><span class="eyebrow">REVIEW RESULTS</span><h2 id="result-title">검토 결과</h2><p>원본 자료 연결과 계산 기능 구현 후, 분야별 결과와 확인 항목을 표시합니다.</p></div><div class="result-state"><span class="badge">계산 미실행</span><span>확인 기록 없음</span></div></section>
+    <footer class="app-footer"><span>에너지AI 기술검토</span><span>설계자료 연결 → 조건 보완 → 검토 → 결과 보관</span></footer>
+  </main>
+</body>
+</html>
