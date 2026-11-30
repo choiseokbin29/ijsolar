@@ -1,3 +1,4 @@
+import {buildConnections} from './connections.mjs';
 // Dimensional records come from the same member endpoints and CAD hole descriptors.
 // A = distance along the part from its a_mm end; U/V = section coordinates.
 export const detailFormat=n=>Number(n).toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:3});
@@ -27,6 +28,7 @@ export function partDimensions(p,{jointId='',thickness=null,scope='단품 형상
 export function connectionPartDimensions(j){return j.parts.filter(p=>!['bolt','head','nut','washer','post','base','rail','panel-frame'].includes(p.kind)).map(p=>({...partDimensions(p,{jointId:j.id,thickness:j.bracket?.plate_thickness_mm,scope:j.status}),joint_id:j.id,bracket:j.bracket||null}));}
 export function detailedMembers(r,model){
  if(!r?.structure)return [];
+ if(r.mixed){let offset=0;return (r.zonePlans||[]).flatMap((z,i)=>{const prefix="Z"+(i+1)+"-",rows=detailedMembers(z,buildConnections(z)).map(m=>({...m,id:prefix+m.id,label:prefix+m.label,zone:i+1,zone_name:z.zoneName,tier:m.tier+offset,joint_ids:m.joint_ids.map(j=>prefix+j),holes:m.holes.map(h=>({...h,source_joint_ids:h.source_joint_ids.map(j=>prefix+j)})),design_revision:r.designRevision??null,coordinate_scope:"zone-local-mm"}));offset+=z.structure.blocks.length;return rows;});}
  const s=r.structure,out=[],sources=[['P','기둥',s.posts],['B','베이스',s.members.filter(m=>m.kind==='base')],['C','C형강',s.members.filter(m=>m.kind==='rail')],['BR','가새',s.members.filter(m=>m.kind==='brace')]];
  // Index each connection part once; preserve original joint/part order.
  const partsByMember=new Map(),tierBounds=new Map();
