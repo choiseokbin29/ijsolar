@@ -7,3 +7,16 @@ if(p.kind==='inverter'){patch.electricalSettings={...cfg.electricalSettings,inve
 if(p.kind==='clamp')for(const k of ['j3Frame','clampRailOverhang'])copy(k,patch);
 if(p.kind==='bracket')for(const k of ['connectorInsertion','bracketClearance'])copy(k,patch);
 return patch;}
+
+// UI labels are intentionally separate from the persistent JSON field names.
+export const productFieldPresentation={
+ widthMm:['패널 가로','mm'],lengthMm:['패널 세로','mm'],frameMm:['프레임 높이','mm'],watts:['정격 출력','W'],
+ voc:['개방전압 Voc','V'],vmp:['최대출력 전압 Vmp','V'],isc:['단락전류 Isc','A'],imp:['최대출력 전류 Imp','A'],
+ betaVoc:['Voc 온도계수','%/℃'],betaVmp:['Vmp 온도계수','%/℃'],railOffset:['양끝 지지 위치','%'],torqueNm:['제조사 체결 토크','N·m'],
+ acKw:['정격 AC 출력','kW'],maxDc:['최대 DC 입력전압','V'],mpptMin:['MPPT 최저 전압','V'],mpptMax:['MPPT 최고 전압','V'],
+ maxImp:['MPPT 운전전류 한도','A'],maxIsc:['MPPT 단락전류 한도','A'],stringIsc:['커넥터 단락전류 한도','A'],mppts:['MPPT 수','개'],acMax:['최대 AC 전류','A'],
+ j3Frame:['호환 프레임 높이','mm'],clampRailOverhang:['C형강 끝단 여유','mm'],connectorInsertion:['삽입 길이','mm'],bracketClearance:['편측 끼움 여유','mm'],
+ diameterMm:['앵커 지름','mm'],embedmentMm:['매입 깊이','mm'],tensionKn:['인장 허용값 (근거 필요)','kN'],shearKn:['전단 허용값 (근거 필요)','kN']
+};
+export function productFormValue(key,value){return value===null||value===undefined?'':String(key==='railOffset'?Number(value)*100:value);}
+export function productStoredValue(key,value){if(String(value??'').trim()==='')return null;const n=Number(value);if(!Number.isFinite(n))throw Error((productFieldPresentation[key]?.[0]||key)+' 값을 확인하세요.');return key==='railOffset'?n/100:n;}
