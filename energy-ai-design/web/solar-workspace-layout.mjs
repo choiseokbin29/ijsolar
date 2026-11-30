@@ -26,11 +26,37 @@ const start = () => {
   const roofPane = document.createElement('div');
   roofPane.className = 'workbench-roof-pane';
   roofPane.setAttribute('aria-label', '지붕 면적 계산과 장애물');
+  const roofPaneTitle = document.createElement('h3');
+  roofPaneTitle.className = 'workbench-pane-title';
+  roofPaneTitle.textContent = '② 지붕 면적 · 경사 적용 · 2D/3D 확인';
+  roofPane.append(roofPaneTitle);
+  const mapHeading = map.querySelector(':scope > summary');
+  if (mapHeading) mapHeading.firstChild.textContent = '① 위성 지도 · 건물 기준선 · 패널 배치';
   workbench.append(map, roofPane, planner);
   roofPane.append(roof);
   if (obstacles) roofPane.append(obstacles);
 
+  // The existing calculated comparison and tier table belong with the roof
+  // views they describe. Move their original nodes so their handlers survive.
+  const comparisonDetails = () => {
+    let moved = false;
+    for (const id of ['slComparison', 'slRowsTable']) {
+      const content = planner.querySelector(`#${id}`);
+      const details = content?.closest('details');
+      if (details && details.parentElement !== roofPane) {
+        roofPane.append(details);
+        moved = true;
+      }
+    }
+    return moved;
+  };
+  comparisonDetails();
+
   const stage = planner.querySelector('.studio-stage');
+  const stageTitle = document.createElement('h3');
+  stageTitle.className = 'workbench-pane-title';
+  stageTitle.textContent = '③ 구조 단면 · 3D 구조물 배치';
+  if (!stage.querySelector('.workbench-pane-title')) stage.prepend(stageTitle);
   const sectionView = planner.querySelector('#layoutShapePreview');
   const scene = planner.querySelector('#structureScene');
   if (sectionView && scene && !planner.querySelector('.workbench-structure-views')) {
@@ -41,10 +67,32 @@ const start = () => {
     views.append(sectionView, scene);
   }
 
+  const output = document.createElement('section');
+  output.className = 'workbench-output';
+  output.setAttribute('aria-label', '설계 상태와 출력');
+  output.innerHTML = '<strong>설계 상태 · 출력</strong><div class="workbench-output-values"><span id="workbenchPvStatus">주소와 설계를 선택하면 현재 결과가 표시됩니다.</span><span id="workbenchOutputStatus"></span></div>';
+  workbench.append(output);
+  const outputStats = output.querySelector('#workbenchPvStatus');
+  const outputStatus = output.querySelector('#workbenchOutputStatus');
+  const syncOutput = () => {
+    const stats = document.getElementById('pvStats');
+    const status = document.getElementById('proposalDownloadStatus') || document.getElementById('stepStatus');
+    if (stats?.textContent.trim()) outputStats.textContent = stats.textContent.trim();
+    if (status?.textContent.trim()) outputStatus.textContent = status.textContent.trim();
+  };
+  syncOutput();
+  const outputObserver = new MutationObserver(syncOutput);
+  for (const id of ['pvStats', 'proposalDownloadStatus', 'stepStatus']) {
+    const node = document.getElementById(id);
+    if (node) outputObserver.observe(node, {childList:true,subtree:true,characterData:true});
+  }
+  const proposalButton = document.getElementById('customerProposalMake');
+  if (proposalButton && !output.contains(proposalButton)) output.append(proposalButton);
+
   const style = document.createElement('style');
   style.textContent = `
 @media screen {
-  #solarWorkbench{display:grid;grid-template-columns:minmax(145px,175px) minmax(250px,290px) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"nav controls map roof" "nav controls structure structure";gap:8px 10px;align-items:start;width:100%;min-width:0;margin:6px 0 16px}
+  #solarWorkbench{display:grid;grid-template-columns:minmax(145px,175px) minmax(250px,290px) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"nav controls map roof" "nav controls structure structure" "nav controls output output";grid-template-rows:minmax(300px,39svh) minmax(265px,37svh) auto;gap:8px 10px;align-items:stretch;width:100%;min-width:0;margin:6px 0 16px}
   #solarWorkbench>.solar-workbench-menu{grid-area:nav;position:sticky;top:6px;align-self:start;box-sizing:border-box;width:100%;max-height:calc(100svh - 12px);overflow:auto;padding:7px;background:#123e35;border-radius:10px;z-index:5}
   #solarWorkbench #workspaceTabs,#solarWorkbench .studio-nav{display:flex!important;flex-direction:column;align-items:stretch;gap:6px;margin:0 0 8px;padding:0;background:transparent;border:0}
   #solarWorkbench #workspaceTabs button,#solarWorkbench #workspaceTabs a,#solarWorkbench .studio-nav button{display:block;width:100%!important;min-height:38px;padding:7px 8px;border:1px solid #c8d9d1;border-radius:7px;background:#fff;color:#123e35;text-align:left;text-decoration:none;font-size:13px;line-height:1.25;white-space:normal}
@@ -54,9 +102,19 @@ const start = () => {
   #structurePlanner>.studio-properties{grid-area:controls;position:sticky;top:6px;align-self:start;box-sizing:border-box;width:100%;max-height:calc(100svh - 12px);overflow:auto;overscroll-behavior:contain;background:#f4f8f6;border:1px solid #a9c8ba;border-radius:10px;padding:8px;scrollbar-gutter:stable;z-index:4}
   #parcelBaseMap{grid-area:map;min-width:0;max-height:46svh;overflow:auto;overscroll-behavior:contain;margin:0!important;scroll-margin-top:5px;padding:8px!important}
   #solarWorkbench>.workbench-roof-pane{grid-area:roof;display:flex;flex-direction:column;gap:6px;min-width:0;max-height:46svh;overflow:auto;overscroll-behavior:contain;border:1px solid #b7cfc4;border-radius:10px;padding:7px;background:white}
+  #solarWorkbench .workbench-pane-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:2px 4px;color:#123e35;font-size:14px;line-height:1.3}
+  #solarWorkbench>.workbench-roof-pane>.workbench-pane-title{position:sticky;top:-7px;z-index:3;background:#fff;padding:5px 4px}
+  #solarWorkbench .workbench-roof-pane>details{min-width:0;margin:0;border-top:1px solid #d5e4dd;padding:5px 2px}
+  #solarWorkbench .workbench-roof-pane>details>.sl-scroll{max-height:16svh;overflow:auto}
+  #solarWorkbench .workbench-roof-pane>details table{min-width:740px;border-collapse:collapse;font-size:11px}
+  #solarWorkbench .workbench-roof-pane>details th,#solarWorkbench .workbench-roof-pane>details td{padding:4px;border:1px solid #bed5ca;white-space:nowrap}
   #roofSurfaceDesign{min-width:0;max-height:none;overflow:visible;scroll-margin-top:5px;padding:2px!important;margin:0!important;border:0!important}
   #roofObstacleTools{min-width:0;max-height:none;overflow:visible;scroll-margin-top:5px;padding:6px!important;margin:0!important}
-  #structurePlanner>.studio-stage{grid-area:structure;position:relative!important;top:auto!important;align-self:start;min-width:0;width:100%;max-height:46svh;overflow:auto;overscroll-behavior:contain;margin:0!important;padding:8px!important;border:1px solid #b7cfc4;border-radius:10px;background:white}
+  #structurePlanner>.studio-stage{grid-area:structure;position:relative!important;top:auto!important;align-self:stretch;min-width:0;width:100%;height:100%;max-height:37svh;overflow:auto;overscroll-behavior:contain;margin:0!important;padding:8px!important;border:1px solid #b7cfc4;border-radius:10px;background:white}
+  #solarWorkbench>.workbench-output{grid-area:output;display:flex;align-items:center;gap:12px;min-width:0;padding:7px 10px;border:1px solid #b7cfc4;border-radius:9px;background:#f4f8f6;font-size:12px}
+  #solarWorkbench .workbench-output-values{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;min-width:0}
+  #solarWorkbench .workbench-output-values span{min-width:0;max-height:3.2em;overflow:auto}
+  #solarWorkbench #customerProposalMake{flex:none;min-height:32px;padding:5px 9px!important;font-size:12px!important}
   #parcelBaseMap>summary{font-size:15px;margin:0 0 4px}
   #parcelBaseMap #baseMapViewport{height:clamp(250px,39svh,390px)!important;min-height:250px;max-height:390px}
   #structurePlanner .workbench-structure-views{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:8px;align-items:stretch;min-width:0}
@@ -86,17 +144,19 @@ const start = () => {
   body.solar-focus-active #structurePlanner>.studio-stage.solar-focus :is(#layoutShapePreview,#structureScene){height:calc(100svh - 220px)!important;max-height:none;min-height:260px}
 }
 @media(max-width:1099px){
-  #solarWorkbench{grid-template-columns:minmax(125px,155px) minmax(220px,260px) minmax(0,1fr);grid-template-areas:"nav controls map" "nav controls roof" "nav controls structure";gap:6px}
+  #solarWorkbench{grid-template-columns:minmax(125px,155px) minmax(220px,260px) minmax(0,1fr);grid-template-areas:"nav controls map" "nav controls roof" "nav controls structure" "nav controls output";grid-template-rows:minmax(250px,34svh) minmax(250px,34svh) minmax(250px,34svh) auto;gap:6px}
   #structurePlanner>.studio-properties{max-height:calc(100svh - 10px);top:5px}
   #parcelBaseMap{max-height:34svh}
   #parcelBaseMap #baseMapViewport{height:clamp(200px,29svh,300px)!important;min-height:200px}
   #solarWorkbench>.workbench-roof-pane{max-height:34svh}
-  #structurePlanner>.studio-stage{max-height:42svh}
+  #structurePlanner>.studio-stage{height:auto;max-height:34svh}
   #structurePlanner .workbench-structure-views{grid-template-columns:1fr 1fr}
   #structurePlanner :is(#layoutShapePreview,#structureScene){height:clamp(175px,26svh,230px)!important;min-height:175px}
 }
 @media(max-width:700px){
   #solarWorkbench{display:flex;flex-direction:column;gap:7px}
+  #solarWorkbench>.workbench-output{flex-wrap:wrap}
+  #solarWorkbench .workbench-output-values{flex:1 1 100%;flex-direction:column;align-items:flex-start}
   #solarWorkbench>.solar-workbench-menu{position:sticky;top:0;max-height:18svh;width:100%;overflow:auto}
   #solarWorkbench #workspaceTabs,#solarWorkbench .studio-nav{flex-direction:row;flex-wrap:wrap}
   #solarWorkbench #workspaceTabs button,#solarWorkbench #workspaceTabs a,#solarWorkbench .studio-nav button{width:auto!important;flex:1 1 44%;text-align:center}
@@ -118,7 +178,7 @@ const start = () => {
 
   const focusTargets = [map, roofPane, stage];
   for (const target of focusTargets) {
-    const heading = target === roofPane ? roof.querySelector(':scope > h3') : target.querySelector(':scope > summary') || target.querySelector(':scope > h2, :scope > h3') || target.querySelector(':scope > .struct-actions');
+    const heading = target === roofPane ? roofPaneTitle : target.querySelector(':scope > summary') || target.querySelector(':scope > h2, :scope > h3') || target.querySelector(':scope > .struct-actions');
     if (!heading) continue;
     const button = document.createElement('button');
     button.type = 'button';
