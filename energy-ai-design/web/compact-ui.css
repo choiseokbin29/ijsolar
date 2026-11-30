@@ -84,3 +84,10 @@ body main #parcelBaseMap.expanded-design #baseMapViewport{height:100%!important}
 }
 @media(max-width:360px){body main #productLibrary .product-grid{grid-template-columns:1fr}}
 }
+@media screen {
+body main #shadowLayoutWorkshop #slComparison table{min-width:850px;table-layout:auto}
+body main #shadowLayoutWorkshop #slRowsTable table{min-width:740px;table-layout:auto}
+body main #shadowLayoutWorkshop :is(#slComparison,#slRowsTable) :is(th,td){white-space:nowrap;word-break:keep-all}
+body main #shadowLayoutWorkshop :is(#slComparison,#slRowsTable){overflow:auto;overscroll-behavior-x:contain}
+body main #shadowLayoutWorkshop :is(#slComparison,#slRowsTable) th{position:sticky;top:0;background:#e6f0eb;z-index:1}
+}
