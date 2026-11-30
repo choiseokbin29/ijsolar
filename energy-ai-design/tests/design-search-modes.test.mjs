@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+let submit,keydown,requested,opened=0,prevented=0;
+const elements={search:{after(){},addEventListener(n,fn){submit=fn},requestSubmit(b){requested=b.id}},query:{value:'경기도 안성시 죽산면 죽산리 101-1',addEventListener(n,fn){keydown=fn}},pvMode:{value:'ground'},parcelAddressSearch:{id:'parcelAddressSearch'},buildingAddressSearch:{id:'buildingAddressSearch'}};
+vm.runInNewContext(fs.readFileSync('web/naver-address-search.mjs','utf8'),{document:{getElementById:id=>elements[id],createElement:()=>({style:{}})},window:{open(){opened++}}});
+const event=id=>({submitter:{id},preventDefault(){prevented++},stopImmediatePropagation(){}});
+submit(event('parcelAddressSearch'));submit(event('buildingAddressSearch'));
+assert.equal(opened,0);assert.equal(prevented,0);
+submit(event('naverAddressSearch'));assert.equal(opened,1);
+keydown({key:'Enter',preventDefault(){}});assert.equal(requested,'parcelAddressSearch');
+elements.pvMode.value='roof';keydown({key:'Enter',preventDefault(){}});assert.equal(requested,'buildingAddressSearch');
+console.log('PASS land/building submit reaches design lookup; only Naver opens external search; Enter follows design mode');
