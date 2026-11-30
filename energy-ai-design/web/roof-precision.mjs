@@ -53,3 +53,37 @@ export function gableFromOutline(roof,fraction=.5,tiltA=25,tiltB=25){
  const [a,b,c,d]=roof.points,lerp=(p,q)=>p.map((x,i)=>x+(q[i]-x)*fraction),next={...roof,type:'gable',ridge:[lerp(a,d),lerp(b,c)],tiltA,tiltB,activeFace:0};
  roofAssembly(next);return next;
 }
+
+// All views derive from the same surveyed coordinates; only the viewing transform changes.
+export function roofDesignViews(assembly,{faceIndex=0,panels=[],frame=null,yaw=45}={}){
+ const s=assembly.surfaces[faceIndex]||assembly.surfaces[0],offset=assembly.offsets[faceIndex]||0;
+ const round=n=>Number(n).toFixed(2), cos=Math.cos(Number(s.tilt)*Math.PI/180);
+ const local=([x,y])=>[(x-s.origin[0])*s.basis.u[0]+(y-s.origin[1])*s.basis.u[1],(x-s.origin[0])*s.basis.v[0]+(y-s.origin[1])*s.basis.v[1]];
+ const low=s.points3.reduce((a,b)=>a[2]<b[2]?a:b),high=s.points3.reduce((a,b)=>a[2]>b[2]?a:b);
+ const grade=(high[2]-low[2])/(high[1]-low[1]||1), roofZ=p=>{const q=local(p);return offset+low[2]+(q[1]-low[1])*grade};
+ const panelXY=panels.map(p=>p.points.map(local));
+ const panel3=panels.map(p=>frame&&p.points3?.length?p.points3.map(([x,y,z])=>{const a=frame.u[0]*x+frame.v[0]*y,b=frame.u[1]*x+frame.v[1]*y;return [frame.origin[0]+frame.ex[0]*a+frame.ey[0]*b,frame.origin[1]+frame.ex[1]*a+frame.ey[1]*b,z+offset]}):p.points.map(q=>[...q,roofZ(q)]));
+ const bounds=points=>{const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
+ const scale=points=>{const [a,b,c,d]=bounds(points);return Math.min(460/Math.max(c-a,.1),230/Math.max(d-b,.1))};
+ const common=Math.min(scale(s.horizontal),scale(s.unfolded));
+ const project=(points,k)=>{const [a,b,c,d]=bounds(points);return ([x,y])=>[280+(x-(a+c)/2)*k,155+(y-(b+d)/2)*k]};
+ const path=(polys,map)=>polys.map(poly=>'M'+poly.map(q=>map(q).map(v=>v.toFixed(2)).join(',')).join('L')+'Z').join('');
+ const label=(p,t)=>'<text x="'+p[0]+'" y="'+p[1]+'" text-anchor="middle" font-size="13" fill="#183e34" stroke="white" stroke-width="3" paint-order="stroke">'+t+'</text>';
+ const edgeLabels=(points,map)=>points.map((p,i)=>{const q=points[(i+1)%points.length],a=map(p),b=map(q);return label([(a[0]+b[0])/2,(a[1]+b[1])/2-5],round(Math.hypot(q[0]-p[0],q[1]-p[1]))+'m');}).join('');
+ const svg=(title,body)=>'<svg viewBox="0 0 560 310" role="img" aria-label="'+title+'"><rect width="560" height="310" fill="#f1f7f4"/>'+body+'</svg>';
+ const shape=(polys,map,fill,stroke)=>'<path d="'+path(polys,map)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.4" stroke-linejoin="round"/>';
+ const panelShape=(p,map)=>shape(p,map,'#4885ad','#194b69');
+ const arrow=(map)=>{if(!s.rise)return '';const a=map(low),b=map([low[0],high[1]]);return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="#b76422" stroke-width="2" stroke-dasharray="5 3"/>'+label(b,'높은 쪽 ↑')};
+ const flat=project(s.horizontal,common),developed=project(s.unfolded,common);
+ const card=(name,sub,diagram)=>'<article class="roof-view"><h4>'+name+'</h4><p>'+sub+'</p>'+diagram+'</article>';
+ const ang=Number(yaw)*Math.PI/180, origin=s.origin,iso=([x,y,z])=>{x-=origin[0];y-=origin[1];return [Math.cos(ang)*x-Math.sin(ang)*y,.5*(Math.sin(ang)*x+Math.cos(ang)*y)-z]};
+ const roofIso=assembly.surfaces.map(v=>v.worldPoints3.map(iso)),panelIso=panel3.map(p=>p.map(iso)),all=roofIso.concat(panelIso).flat(),map3=project(all,scale(all));
+ const depth=p=>p.reduce((sum,[x,y])=>sum+Math.sin(ang)*(x-origin[0])+Math.cos(ang)*(y-origin[1]),0)/p.length;
+ const scenes=assembly.surfaces.map((v,i)=>({d:depth(v.worldPoints3),poly:roofIso[i],fill:i===faceIndex?'#c4dfd2':'#e0e6e2',stroke:'#28644e'})).concat(panel3.map((p,i)=>({d:depth(p),poly:panelIso[i],fill:'#4885ad',stroke:'#194b69'}))).sort((a,b)=>a.d-b.d);
+ // Draw roof faces first so coplanar module polygons remain legible.
+ const body3=scenes.filter(v=>v.stroke==='#28644e').map(v=>shape([v.poly],map3,v.fill,v.stroke)).join('')+scenes.filter(v=>v.stroke==='#194b69').map(v=>shape([v.poly],map3,v.fill,v.stroke)).join('')+assembly.surfaces.map((v,i)=>{const p=v.worldPoints3.reduce((a,b)=>a[2]>b[2]?a:b);return label(map3(iso(p)),(i?'B':'A')+' 최고 +'+round(p[2])+'m')}).join('');
+ const az=(Math.atan2(s.basis.v[0]*Math.sign(grade),s.basis.v[1]*Math.sign(grade))*180/Math.PI+360)%360;
+ const rows=assembly.surfaces.map((v,i)=>'<tr><td>'+String.fromCharCode(65+i)+'면</td><td>'+round(v.horizontalArea)+'</td><td>'+round(v.slopeArea)+'</td><td>'+round(v.tilt)+'°</td><td>'+round(assembly.offsets[i]||0)+'</td><td>'+round(v.rise+(assembly.offsets[i]||0))+'</td></tr>').join('');
+ const edges=s.horizontal.map((p,i)=>{const j=(i+1)%s.horizontal.length,q=s.horizontal[j],r=s.unfolded[i],t=s.unfolded[j];return '<tr><td>'+(i+1)+'–'+(j+1)+'</td><td>'+round(Math.hypot(q[0]-p[0],q[1]-p[1]))+'</td><td>'+round(Math.hypot(t[0]-r[0],t[1]-r[1]))+'</td><td>'+round(Math.abs(s.points3[j][2]-s.points3[i][2]))+'</td></tr>'}).join('');
+ return '<p><strong>'+String.fromCharCode(65+faceIndex)+'면 · '+panels.length+'장 표시</strong> · 경사 '+round(s.tilt)+'° · '+(s.rise?'상향 방향 '+round(az)+'° (북 0°, 동 90°)':'평면 · 경사 방향 없음')+' · 높이차 '+round(s.rise)+'m</p><div class="roof-views">'+card('① 수평 평면',round(s.horizontalArea)+'㎡ · 지도 기준 투영',svg('수평 평면',shape([s.horizontal],flat,'#c4dfd2','#28644e')+panelShape(panelXY,flat)+edgeLabels(s.horizontal,flat)+arrow(flat)))+card('② 실제 경사면 전개도',round(s.slopeArea)+'㎡ · 평면도와 동일 축척',svg('실제 경사면 전개도',shape([s.unfolded],developed,'#c4dfd2','#28644e')+panelShape(panelXY.map(p=>p.map(([x,y])=>[x,y/cos])),developed)+edgeLabels(s.unfolded,developed)))+card('③ 3D 지붕·패널','공통 지붕 높이 기준 · 표시 각도 '+yaw+'°',svg('3D 지붕 및 패널',body3))+'</div><p>청색: 패널 · 2D는 수평 투영을 경사면 좌표로 변환한 점유 위치, 3D는 계산된 패널 위치입니다. 높이는 지붕 최저점 기준이며 실측값이 아닙니다.</p><div class="roof-tables"><div><h4>면별 면적·높이</h4><table><thead><tr><th>면</th><th>수평 ㎡</th><th>경사 ㎡</th><th>각도</th><th>처마 m</th><th>최고 m</th></tr></thead><tbody>'+rows+'</tbody></table></div><div><h4>선택면 변별 치수</h4><table><thead><tr><th>변</th><th>수평 m</th><th>실제 m</th><th>높이차 m</th></tr></thead><tbody>'+edges+'</tbody></table></div></div>';
+}
