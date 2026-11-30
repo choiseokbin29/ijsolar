@@ -16,10 +16,10 @@ export function connectionFigure(j,cad,explode=0){
 }
 export async function proposalConnections(layout,onProgress=()=>{},signal){
  if(typeof document!=='undefined')return backgroundJob('connections',{layout},{signal,onProgress});
- const model=buildConnections(layout),samples=[];
- for(const type of ['J0','J1','J2','J3','J4']){
-  signal?.throwIfAborted();const j=model.joints.find(j=>j.type===type);if(!j)continue;onProgress(type+' 접합부 CAD 생성 중…');
-  try{const response=await fetch('/api/cad-check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(connectionRequest(j)),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000)}),cad=await response.json();if(!response.ok)throw Error(cad.error||'CAD 서버 오류');if(!cad.parts?.length||!cad.parts.every(p=>p.valid))throw Error('유효 솔리드 확인 실패');samples.push({joint:j,cad,assembly:connectionFigure(j,cad),exploded:connectionFigure(j,cad,100)});}catch(e){if(signal?.aborted)throw signal.reason;throw Error(type+' 접합부 출력 실패: '+e.message+' · 체결부 작업실에서 확인 후 다시 생성하세요.');}
+ const model=buildConnections(layout),samples=[],failures=[];
+ for(const zone of layout.mixed?layout.zones.map(z=>z.zone):[null])for(const type of ['J0','J1','J2','J3','J4']){
+  signal?.throwIfAborted();const j=model.joints.find(j=>j.type===type&&(zone===null||j.zone===zone));if(!j)continue;onProgress((zone===null?'':'구역 '+zone+' · ')+type+' 접합부 CAD 생성 중…');
+  try{const response=await fetch('/api/cad-check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(connectionRequest(j)),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000)}),cad=await response.json();if(!response.ok)throw Error(cad.error||'CAD 서버 오류');if(!cad.parts?.length||!cad.parts.every(p=>p.valid))throw Error('유효 솔리드 확인 실패');samples.push({joint:j,cad,assembly:connectionFigure(j,cad),exploded:connectionFigure(j,cad,100)});}catch(e){if(signal?.aborted)throw signal.reason;failures.push({id:j.id,type,zone,error:e.message});}
  }
- return {model,samples};
+ return {model,samples,failures};
 }
