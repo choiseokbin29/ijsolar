@@ -113,6 +113,7 @@ window.addEventListener('site-photo-ready',({detail})=>{if(detail.revision!==pho
 function applyLayoutAngles(){
  const tilt=Number(get('pvTilt').value),angle=Number(get('pvAngle').value);
  if(!Number.isFinite(tilt)||tilt<0||tilt>60||!Number.isFinite(angle)){notice('경사는 0~60도, 방향은 숫자로 지정하세요.');return false}
+ structureConfig={...structureConfig,panelTilt:tilt};send('structure-config-sync',structureConfig);
  for(const r of roofs){r.tiltA=tilt;r.tiltB=tilt}angleReady=true;save();editor();if(redraw()===false)return false;
  get('stepStatus').textContent='경사 '+tilt+'° · 방향 보정 '+angle+'° 적용'+(placementReady?' · '+layout.panels.length+'장으로 재계산했습니다.':' · 패널 배치를 누르세요.');return true;
 }
@@ -208,7 +209,7 @@ function proposalInstallationDimensions(){const r=roofs[active];if(!r||!layout?.
 const structureUI=installStructurePlanner(mapPanel);
 structureConfig=structureUI.getConfig();
 mapPanel.after(structureUI.root);
-function applyStructureChange(next){const before=currentProject();structureConfig=next;if(!data){send('structure-error','주소와 건물을 먼저 선택하세요.');return;}if(next.enabled)placementReady=true;if(redraw()===false&&before.integrity){const reason=lastLayoutError;restoreProject(before);const message='변경 적용 안 됨 · 이전 설계 유지 · '+reason;notice(message);get('stepStatus').textContent=message;send('structure-change-rejected',{message});}}
+function applyStructureChange(next){const before=currentProject();structureConfig=next;get('pvTilt').value=String(next.panelTilt);if(!data){send('structure-error','주소와 건물을 먼저 선택하세요.');return;}if(next.enabled)placementReady=true;if(redraw()===false&&before.integrity){const reason=lastLayoutError;restoreProject(before);const message='변경 적용 안 됨 · 이전 설계 유지 · '+reason;notice(message);get('stepStatus').textContent=message;send('structure-change-rejected',{message});}}
 window.addEventListener('structure-config',({detail})=>applyStructureChange({...detail,autoTiers:structureConfig.autoTiers,tierOverrides:structureConfig.tierOverrides,exclusions:structureConfig.exclusions}));
 
 window.addEventListener('apply-shadow-layout',({detail})=>{applyStructureChange(automaticShadowSettings(structureConfig,detail))});
@@ -264,7 +265,7 @@ function alignSelectedRoof(restore=false){try{if(manualSession||correctionSessio
 const symmetryTools=document.createElement('div');symmetryTools.className='struct-actions';symmetryTools.innerHTML='<button type="button" id="roofSymmetry">좌우 대칭 맞추기</button><button type="button" id="roofSymmetryUndo">대칭 되돌리기</button><span id="roofSymmetryStatus" role="status" style="font-size:13px"></span>';
 structureUI.root.querySelector('.struct-actions').before(symmetryTools);get('roofSymmetry').onclick=()=>alignSelectedRoof();get('roofSymmetryUndo').onclick=()=>alignSelectedRoof(true);
 
-window.addEventListener('apply-panel-standard',()=>{get('pvWidth').value='1304';get('pvLength').value='2384';structureConfig={...structureConfig,...defaultStructure,reserveShadow:structureConfig.reserveShadow,axis:structureConfig.axis,tiers:structureConfig.tiers,autoTiers:structureConfig.autoTiers,exclusions:structureConfig.exclusions};for(const el of document.querySelectorAll('#structurePlanner [data-key]')){const v=structureConfig[el.dataset.key];if(v!==undefined){if(el.type==='checkbox')el.checked=!!v;else el.value=String(v)}}placementReady=true;redraw();});
+window.addEventListener('apply-panel-standard',()=>{get('pvWidth').value='1304';get('pvLength').value='2384';structureConfig={...structureConfig,...defaultStructure,reserveShadow:structureConfig.reserveShadow,axis:structureConfig.axis,tiers:structureConfig.tiers,autoTiers:structureConfig.autoTiers,exclusions:structureConfig.exclusions};for(const el of document.querySelectorAll('#structurePlanner [data-key]')){const v=structureConfig[el.dataset.key];if(v!==undefined){if(el.type==='checkbox')el.checked=!!v;else el.value=String(v)}}get('pvTilt').value=String(structureConfig.panelTilt);placementReady=true;redraw();});
 
 window.addEventListener('apply-product-selection',({detail})=>{const before=currentProject();if(!layout?.structure||layout.mixed){notice('단일 배치를 먼저 선택하세요.');return;}const {productPanelFields,...patch}=detail;for(const [id,v] of Object.entries(productPanelFields||{}))if(['pvWidth','pvLength','pvWatts'].includes(id))get(id).value=String(v);structureConfig={...structureConfig,...patch};if(redraw()===false){const reason=lastLayoutError;restoreProject(before);notice('제품 적용 실패 · 이전 설계 유지 · '+reason);}else{save();notice('제품 규격 적용됨 · 검토를 다시 실행하세요.');}});
 
