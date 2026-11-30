@@ -7,7 +7,6 @@ const start = () => {
   const obstacles = document.getElementById('roofObstacleTools');
   const planner = document.getElementById('structurePlanner');
   const history = document.getElementById('parcelHistory');
-  const workspaceTabs = document.getElementById('workspaceTabs');
   const studioNav = main?.querySelector('.studio-nav');
   if (!main || !map || !roof || !planner || !planner.querySelector('.studio-properties') || !planner.querySelector('.studio-stage')) return false;
   if (document.getElementById('solarWorkbench')) return true;
@@ -17,12 +16,8 @@ const start = () => {
   workbench.setAttribute('aria-label', '태양광 설계 작업대');
   const anchor = history?.parentElement === main ? history : map;
   main.insertBefore(workbench, anchor.nextSibling);
-  const menu = document.createElement('aside');
-  menu.className = 'solar-workbench-menu';
-  menu.setAttribute('aria-label', '주요 메뉴');
-  workbench.append(menu);
-  if (workspaceTabs) menu.append(workspaceTabs);
-  if (studioNav) menu.append(studioNav);
+  // Keep the original work-step navigation at the top of the page.
+  if (studioNav) studioNav.setAttribute('aria-label', '상단 설계 단계 메뉴');
   const roofPane = document.createElement('div');
   roofPane.className = 'workbench-roof-pane';
   roofPane.setAttribute('aria-label', '지붕 면적 계산과 장애물');
@@ -92,16 +87,15 @@ const start = () => {
   const style = document.createElement('style');
   style.textContent = `
 @media screen {
-  #solarWorkbench{display:grid;grid-template-columns:minmax(145px,175px) minmax(250px,290px) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"nav controls map roof" "nav controls structure structure" "nav controls output output";grid-template-rows:minmax(300px,39svh) minmax(265px,37svh) auto;gap:8px 10px;align-items:stretch;width:100%;min-width:0;margin:6px 0 16px}
-  #solarWorkbench>.solar-workbench-menu{grid-area:nav;position:sticky;top:6px;align-self:start;box-sizing:border-box;width:100%;max-height:calc(100svh - 12px);overflow:auto;padding:7px;background:#123e35;border-radius:10px;z-index:5}
-  #solarWorkbench #workspaceTabs,#solarWorkbench .studio-nav{display:flex!important;flex-direction:column;align-items:stretch;gap:6px;margin:0 0 8px;padding:0;background:transparent;border:0}
-  #solarWorkbench #workspaceTabs button,#solarWorkbench #workspaceTabs a,#solarWorkbench .studio-nav button{display:block;width:100%!important;min-height:38px;padding:7px 8px;border:1px solid #c8d9d1;border-radius:7px;background:#fff;color:#123e35;text-align:left;text-decoration:none;font-size:13px;line-height:1.25;white-space:normal}
-  #solarWorkbench #workspaceTabs button[aria-pressed="true"]{background:#dcece5;border-color:#8db4a3;font-weight:750}
-  #solarWorkbench #workspaceTabs a{font-weight:700}
+  #solarWorkbench{display:grid;grid-template-columns:minmax(230px,270px) repeat(3,minmax(0,1fr));grid-template-areas:"controls map roof structure" "controls output output output";grid-template-rows:minmax(650px,72svh) auto;gap:8px 10px;align-items:stretch;width:100%;min-width:0;margin:6px 0 16px}
+  main>.studio-nav{display:flex!important;flex-direction:row;flex-wrap:nowrap;gap:6px;margin:4px 0 8px;padding:6px;background:#123e35;border-radius:8px;overflow-x:auto;scrollbar-width:thin}
+  main>.studio-nav button{flex:1 0 max-content;min-width:130px;min-height:36px;padding:6px 10px;border:1px solid #c8d9d1;border-radius:7px;background:#fff;color:#123e35;text-align:center;font-size:13px;line-height:1.2;white-space:nowrap}
+  #workspaceTabs{display:flex!important;flex-wrap:nowrap;gap:6px;margin:4px 0;padding:0}
+  #workspaceTabs button,#workspaceTabs a{min-height:34px;padding:5px 10px;font-size:13px}
   #structurePlanner{display:contents!important}
   #structurePlanner>.studio-properties{grid-area:controls;position:sticky;top:6px;align-self:start;box-sizing:border-box;width:100%;max-height:calc(100svh - 12px);overflow:auto;overscroll-behavior:contain;background:#f4f8f6;border:1px solid #a9c8ba;border-radius:10px;padding:8px;scrollbar-gutter:stable;z-index:4}
   #parcelBaseMap{grid-area:map;min-width:0;max-height:46svh;overflow:auto;overscroll-behavior:contain;margin:0!important;scroll-margin-top:5px;padding:8px!important}
-  #solarWorkbench>.workbench-roof-pane{grid-area:roof;display:flex;flex-direction:column;gap:6px;min-width:0;max-height:46svh;overflow:auto;overscroll-behavior:contain;border:1px solid #b7cfc4;border-radius:10px;padding:7px;background:white}
+  #solarWorkbench>.workbench-roof-pane{grid-area:roof;display:flex;flex-direction:column;gap:6px;min-width:0;max-height:72svh;overflow:auto;overscroll-behavior:contain;border:1px solid #b7cfc4;border-radius:10px;padding:7px;background:white}
   #solarWorkbench .workbench-pane-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:2px 4px;color:#123e35;font-size:14px;line-height:1.3}
   #solarWorkbench>.workbench-roof-pane>.workbench-pane-title{position:sticky;top:-7px;z-index:3;background:#fff;padding:5px 4px}
   #solarWorkbench .workbench-roof-pane>details{min-width:0;margin:0;border-top:1px solid #d5e4dd;padding:5px 2px}
@@ -110,15 +104,15 @@ const start = () => {
   #solarWorkbench .workbench-roof-pane>details th,#solarWorkbench .workbench-roof-pane>details td{padding:4px;border:1px solid #bed5ca;white-space:nowrap}
   #roofSurfaceDesign{min-width:0;max-height:none;overflow:visible;scroll-margin-top:5px;padding:2px!important;margin:0!important;border:0!important}
   #roofObstacleTools{min-width:0;max-height:none;overflow:visible;scroll-margin-top:5px;padding:6px!important;margin:0!important}
-  #structurePlanner>.studio-stage{grid-area:structure;position:relative!important;top:auto!important;align-self:stretch;min-width:0;width:100%;height:100%;max-height:37svh;overflow:auto;overscroll-behavior:contain;margin:0!important;padding:8px!important;border:1px solid #b7cfc4;border-radius:10px;background:white}
+  #structurePlanner>.studio-stage{grid-area:structure;position:relative!important;top:auto!important;align-self:stretch;min-width:0;width:100%;height:100%;max-height:72svh;overflow:auto;overscroll-behavior:contain;margin:0!important;padding:8px!important;border:1px solid #b7cfc4;border-radius:10px;background:white}
   #solarWorkbench>.workbench-output{grid-area:output;display:flex;align-items:center;gap:12px;min-width:0;padding:7px 10px;border:1px solid #b7cfc4;border-radius:9px;background:#f4f8f6;font-size:12px}
   #solarWorkbench .workbench-output-values{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;min-width:0}
   #solarWorkbench .workbench-output-values span{min-width:0;max-height:3.2em;overflow:auto}
   #solarWorkbench #customerProposalMake{flex:none;min-height:32px;padding:5px 9px!important;font-size:12px!important}
   #parcelBaseMap>summary{font-size:15px;margin:0 0 4px}
-  #parcelBaseMap #baseMapViewport{height:clamp(250px,39svh,390px)!important;min-height:250px;max-height:390px}
-  #structurePlanner .workbench-structure-views{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:8px;align-items:stretch;min-width:0}
-  #structurePlanner #layoutShapePreview,#structurePlanner #structureScene{box-sizing:border-box;min-width:0;width:100%;height:clamp(205px,27svh,275px)!important;min-height:205px;max-height:275px;margin:0!important;overflow:hidden}
+  #parcelBaseMap #baseMapViewport{height:clamp(280px,48svh,510px)!important;min-height:280px;max-height:510px}
+  #structurePlanner .workbench-structure-views{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:0}
+  #structurePlanner #layoutShapePreview,#structurePlanner #structureScene{box-sizing:border-box;min-width:0;width:100%;height:clamp(200px,29svh,300px)!important;min-height:200px;max-height:300px;margin:0!important;overflow:hidden}
   #structurePlanner #layoutShapePreview{padding:5px!important}
   #structurePlanner #layoutShapePreview h3{font-size:13px!important;margin:2px 4px!important}
   #structurePlanner #layoutShapePreview svg{height:calc(100% - 23px)!important;max-height:none!important}
@@ -140,27 +134,28 @@ const start = () => {
   body.solar-focus-active #roofSurfaceDesign.solar-focus{max-height:calc(100svh - 16px)}
   body.solar-focus-active #roofSurfaceDesign.solar-focus .roof-view svg{height:auto!important;max-height:none!important}
   body.solar-focus-active #structurePlanner>.studio-stage.solar-focus{position:fixed!important;inset:8px!important;z-index:1200!important;display:block!important;box-sizing:border-box;width:auto!important;height:auto!important;max-height:calc(100svh - 16px);overflow:auto;margin:0!important;padding:12px!important;background:#fff;border:2px solid #176550;border-radius:12px;box-shadow:0 0 0 100vmax #0c211db8}
-  body.solar-focus-active #structurePlanner>.studio-stage.solar-focus .workbench-structure-views{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  body.solar-focus-active #structurePlanner>.studio-stage.solar-focus .workbench-structure-views{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   body.solar-focus-active #structurePlanner>.studio-stage.solar-focus :is(#layoutShapePreview,#structureScene){height:calc(100svh - 220px)!important;max-height:none;min-height:260px}
 }
-@media(max-width:1099px){
-  #solarWorkbench{grid-template-columns:minmax(125px,155px) minmax(220px,260px) minmax(0,1fr);grid-template-areas:"nav controls map" "nav controls roof" "nav controls structure" "nav controls output";grid-template-rows:minmax(250px,34svh) minmax(250px,34svh) minmax(250px,34svh) auto;gap:6px}
+@media(max-width:1199px){
+  main>.studio-nav{flex-wrap:wrap}
+  main>.studio-nav button{flex:1 1 150px}
+  #solarWorkbench{grid-template-columns:minmax(230px,300px) minmax(0,1fr);grid-template-areas:"controls map" "controls roof" "controls structure" "output output";grid-template-rows:minmax(300px,38svh) minmax(300px,38svh) minmax(440px,60svh) auto;gap:7px}
   #structurePlanner>.studio-properties{max-height:calc(100svh - 10px);top:5px}
-  #parcelBaseMap{max-height:34svh}
-  #parcelBaseMap #baseMapViewport{height:clamp(200px,29svh,300px)!important;min-height:200px}
-  #solarWorkbench>.workbench-roof-pane{max-height:34svh}
-  #structurePlanner>.studio-stage{height:auto;max-height:34svh}
-  #structurePlanner .workbench-structure-views{grid-template-columns:1fr 1fr}
-  #structurePlanner :is(#layoutShapePreview,#structureScene){height:clamp(175px,26svh,230px)!important;min-height:175px}
+  #parcelBaseMap{max-height:38svh}
+  #parcelBaseMap #baseMapViewport{height:clamp(220px,31svh,360px)!important;min-height:220px}
+  #solarWorkbench>.workbench-roof-pane{max-height:38svh}
+  #structurePlanner>.studio-stage{height:auto;max-height:60svh}
+  #structurePlanner :is(#layoutShapePreview,#structureScene){height:clamp(180px,24svh,250px)!important;min-height:180px}
 }
 @media(max-width:700px){
   #solarWorkbench{display:flex;flex-direction:column;gap:7px}
   #solarWorkbench>.workbench-output{flex-wrap:wrap}
   #solarWorkbench .workbench-output-values{flex:1 1 100%;flex-direction:column;align-items:flex-start}
-  #solarWorkbench>.solar-workbench-menu{position:sticky;top:0;max-height:18svh;width:100%;overflow:auto}
-  #solarWorkbench #workspaceTabs,#solarWorkbench .studio-nav{flex-direction:row;flex-wrap:wrap}
-  #solarWorkbench #workspaceTabs button,#solarWorkbench #workspaceTabs a,#solarWorkbench .studio-nav button{width:auto!important;flex:1 1 44%;text-align:center}
-  #structurePlanner>.studio-properties{order:-1;position:sticky;top:0;max-height:38svh;width:100%;z-index:20}
+  main>.studio-nav{position:relative;top:auto;flex-wrap:wrap;max-height:none}
+  main>.studio-nav button{flex:1 1 30%;min-width:105px;font-size:12px}
+  #workspaceTabs{flex-wrap:wrap}
+  #structurePlanner>.studio-properties{order:-1;position:relative;top:auto;max-height:44svh;width:100%;z-index:2}
   #parcelBaseMap,#roofSurfaceDesign,#roofObstacleTools,#structurePlanner>.studio-stage,#solarWorkbench>.workbench-roof-pane{width:100%;max-width:100%}
   #parcelBaseMap #baseMapViewport{height:clamp(180px,27svh,260px)!important;min-height:180px}
   #solarWorkbench>.workbench-roof-pane{max-height:42svh}
