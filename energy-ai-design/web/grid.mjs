@@ -2,22 +2,23 @@ export const SPACING = 1.3;
 
 export function sections(polygon, axis, at) {
   const other = 1 - axis;
-  const crossings = [];
-  for (const ring of polygon) {
-    for (let index = 1; index < ring.length; index++) {
-      const a = ring[index - 1];
-      const b = ring[index];
-      if ((a[axis] > at) === (b[axis] > at)) continue;
-      const ratio = (at - a[axis]) / (b[axis] - a[axis]);
-      crossings.push(a[other] + ratio * (b[other] - a[other]));
+  const ringSections=ring=>{
+    const crossings=[];
+    for(let index=1;index<ring.length;index++){
+      const a=ring[index-1],b=ring[index];
+      if((a[axis]>at)===(b[axis]>at))continue;
+      crossings.push(a[other]+(at-a[axis])/(b[axis]-a[axis])*(b[other]-a[other]));
     }
-  }
-  crossings.sort((a,b) => a-b);
-  const segments = [];
-  for (let index = 1; index < crossings.length; index += 2) {
-    const low = crossings[index - 1];
-    const high = crossings[index];
-    if (high - low > 1e-7) segments.push([low, high]);
+    crossings.sort((a,b)=>a-b);
+    const result=[];
+    for(let i=1;i<crossings.length;i+=2)if(crossings[i]-crossings[i-1]>1e-7)result.push([crossings[i-1],crossings[i]]);
+    return result;
+  };
+  // Exclusions are subtracted as a union, not XOR: overlapping holes and
+  // cross-ridge strips must never turn an excluded/outside region into usable roof.
+  let segments=polygon.length?ringSections(polygon[0]):[];
+  for(const ring of polygon.slice(1))for(const [lo,hi] of ringSections(ring)){
+    segments=segments.flatMap(([a,b])=>hi<=a||lo>=b?[[a,b]]:[[a,Math.min(b,lo)],[Math.max(a,hi),b]].filter(([x,y])=>y-x>1e-7));
   }
   return segments;
 }
