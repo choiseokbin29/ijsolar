@@ -9,6 +9,7 @@ const suffixNeighbor=building('장원남산길','12-1',parcelPnu);
 const site={roadAddress:'경기도 안성시 죽산면 장원남산길 12',query:'경기도 안성시 죽산면 장원남산길 12',features:[{pnu:parcelPnu}]};
 
 assert.deepEqual(buildingsOnSelectedParcel(site,[sameParcelNeighbor,roadBuilding,suffixNeighbor]),[roadBuilding]);
+assert.deepEqual(buildingsOnSelectedParcel({query:site.query,features:site.features},[sameParcelNeighbor,roadBuilding,suffixNeighbor]),[roadBuilding]);
 assert.deepEqual(buildingsOnSelectedParcel(site,[sameParcelNeighbor,suffixNeighbor]),[]);
 assert.deepEqual(buildingsOnSelectedParcel({features:[{pnu:parcelPnu}]},[sameParcelNeighbor,roadBuilding]),[sameParcelNeighbor]);
 

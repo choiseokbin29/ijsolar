@@ -1,5 +1,5 @@
 export function buildingsOnSelectedParcel(site,features){
-  const roadAddress=String(site?.roadAddress||'').trim().replace(/[’'−–]/g,'-').replace(/\s*[-]\s*/g,'-').replace(/\s+/g,' ');
+  const roadAddress=String(site?.roadAddress||site?.query||'').trim().replace(/[’'−–]/g,'-').replace(/\s*[-]\s*/g,'-').replace(/\s+/g,' ');
   const roadMatch=roadAddress.match(/(?:^|\s)([\p{Script=Hangul}0-9·.]+(?:로|길))\s*(\d+(?:-\d+)?)$/u);
   if(roadMatch){
     const [,road,number]=roadMatch;
