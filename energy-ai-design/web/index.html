@@ -229,7 +229,7 @@ import { makeGrid, contains } from '/grid.mjs';
 import {customerProposal,clearProposal,showProposal} from '/customer-proposal.mjs';
 import { reportPdf } from '/report-pdf.mjs';
 import { boundaryMeasurements, sectionRows, reportTable } from '/report.mjs';
-import { locate, boundary, directParcelNumber, boundaryByNumber, request, resolveSite } from '/parcel.mjs';
+import { locate, boundary, directParcelNumber, boundaryByNumber, request, resolveSite, normalizeQuery } from '/parcel.mjs';
 const byId = id => document.getElementById(id);
 
 let layoutRevision = 0;
@@ -275,13 +275,14 @@ window.addEventListener('solar-layout',()=>{proposalRevision++;proposalJob?.abor
 window.addEventListener('solar-layout-report',async({detail})=>{const button=byId('customerProposalMake'),status=byId('proposalDownloadStatus'),links=byId('proposalDownloadLinks');proposalJob?.abort();const controller=new AbortController(),revision=proposalRevision;proposalJob=controller;const cancel=byId('customerProposalCancel');cancel.hidden=false;cancel.onclick=()=>controller.abort();button.disabled=true;status.textContent='배치도·접합 CAD·전체 출력 이미지를 만드는 중입니다…';try{const assertCurrent=()=>{controller.signal.throwIfAborted();if(revision!==proposalRevision)throw Error('설계가 변경됐습니다. 현재 설계로 다시 생성하세요.');};const {requireCurrentDesign}=await import('/design-state.mjs');detail={...detail,layout:requireCurrentDesign(detail.layout)};let maps=null;try{maps=await reportMaps({proposal:true})}catch{}assertCurrent();proposalStructure=null;if(detail.layout.structure){const {backgroundJob}=await import('/background-job.mjs');proposalStructure=await backgroundJob('structure-views',{layout:detail.layout},{signal:controller.signal,onProgress:message=>{if(revision===proposalRevision)status.textContent=message;}});}assertCurrent();const output=await customerProposal(detail,{image:maps?.work||'',structureViews:proposalStructure,onProgress:message=>{if(revision===proposalRevision)status.textContent=message;},assertCurrent,signal:controller.signal});assertCurrent();showProposal(output,links,detail.address);status.textContent=`전체 ${output.pages.length}쪽 준비 완료 · 아래에서 모든 페이지를 확인하고 PDF 또는 이미지·행정 참고자료 ZIP을 저장하세요.`;}catch(error){if(proposalJob===controller&&revision===proposalRevision)status.textContent=error.name==='AbortError'?'출력 생성 취소됨 · 다운로드를 만들지 않았습니다.':'제안서 생성 실패 · '+error.message;}finally{if(proposalJob===controller){proposalJob=null;button.disabled=false;cancel.hidden=true;}}});
 window.addEventListener('solar-photo-export',async({detail})=>{const status=byId('pvStats');try{status.textContent='위성사진 배치도를 생성하고 있습니다…';byId('baseMapType').value='Satellite';byId('baseMapType').dispatchEvent(new Event('change'));const maps=await reportMaps();if(!maps?.work)throw Error('배경지도를 불러온 뒤 다시 저장하세요.');const a=document.createElement('a');a.href=maps.work;a.download='태양광_'+(detail.mode==='roof'?'건물형':'토지형')+'_'+detail.count+'장.jpg';a.click();status.textContent='위성사진 배치도 다운로드를 요청했습니다. '+detail.count+'장 · '+detail.kw.toFixed(2)+'kW';}catch(e){status.textContent=e.message;}});
 
-function recordParcel(data) {
+function recordParcel(data,alreadyRendered=false) {
   const pnu = data.features[0]?.pnu;
   if (!/^\d{19}$/.test(pnu) || !data.features.every(feature => feature.pnu === pnu)) return;
   const saved = {...data,marks:parcelHistory.get(pnu)?.marks ?? marks};
   parcelHistory.set(pnu,saved);
   selectedParcels.add(pnu);
   renderParcelHistory();
+  if(alreadyRendered&&selectedParcels.size===1)displayedSelection=pnu+':'+data.retrievedAt;
   showSelectedParcels();
 }
 
@@ -584,7 +585,8 @@ function show(data) {
 }
 const addressPair=document.createElement('div');addressPair.id='addressPair';addressPair.hidden=true;addressPair.style.cssText='margin:10px 0;padding:12px;border:1px solid #b7cec3;border-radius:8px;background:#f5faf7';
 byId('search').after(addressPair);
-window.addEventListener('site-address-resolved',({detail})=>{if(detail.query!==byId('query').value.trim().replace(/\s+/g,' '))return;addressPair.replaceChildren();for(const [label,value] of [['도로명주소',detail.roadAddress],['지번주소',detail.parcelAddress]]){if(!value)continue;const line=document.createElement('p');line.style.margin='5px 0';const title=document.createElement('strong');title.textContent=label+' ';line.append(title,document.createTextNode(value));addressPair.append(line)}addressPair.hidden=false;});
+function showResolvedAddress(detail){if(normalizeQuery(detail.query)!==normalizeQuery(byId('query').value))return;addressPair.replaceChildren();for(const [label,value] of [['도로명주소',detail.roadAddress],['지번주소',detail.parcelAddress]]){if(!value)continue;const line=document.createElement('p');line.style.margin='5px 0';const title=document.createElement('strong');title.textContent=label+' ';line.append(title,document.createTextNode(value));addressPair.append(line)}addressPair.hidden=!addressPair.childElementCount;}
+window.addEventListener('site-address-resolved',({detail})=>showResolvedAddress(detail));
 byId('query').addEventListener('input',()=>{
   addressPair.hidden=true;
   // Invalidate even an in-flight lookup, before it has produced parcel data.
@@ -600,7 +602,9 @@ byId('search').onsubmit = async event => {
   event.preventDefault();
   const designMode=event.submitter?.id==='buildingAddressSearch'?'roof':'ground';
   showAddressStatus('');
+  addressPair.hidden=true;addressPair.replaceChildren();
   const lookup = resetLookup();
+  selectedParcels.clear();renderParcelHistory();
   const address = byId('query').value.trim();
   if (address) window.dispatchEvent(new CustomEvent('parcel-plan-clear'));
   if (!address) {
@@ -613,8 +617,9 @@ byId('search').onsubmit = async event => {
   try {
     const data=await resolveSite(address);
     if(lookup!==activeLookup)return;
-    byId('location').hidden=true;show(data);
-    if(!byId('result').hidden)recordParcel(data);
+    byId('location').hidden=true;show(data);showResolvedAddress(data);
+    if(!byId('result').hidden)recordParcel(data,true);
+    showResolvedAddress(data);
     const mode=byId('pvMode');
     if(mode){mode.value=designMode;mode.dispatchEvent(new Event('change'));}
     if(designMode==='roof'){
@@ -632,7 +637,7 @@ byId('search').onsubmit = async event => {
 };
 window.addEventListener('building-coordinate-site', ({detail}) => {
   resetLookup();
-  show(detail);
+  show(detail);showResolvedAddress(detail);
 });
 
 byId('examples').onclick = event => {
