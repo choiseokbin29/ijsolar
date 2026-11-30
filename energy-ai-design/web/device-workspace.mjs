@@ -45,3 +45,7 @@ if(panel){
  new MutationObserver(()=>{button.textContent=panel.classList.contains('expanded-design')?'기본 화면으로':'설계 화면 크게 보기'}).observe(panel,{attributes:true,attributeFilter:['class']});
  bar.append(help,button);panel.querySelector('summary').after(bar);
 }
+
+// Keep the map available on narrow screens without hiding any editable parameter.
+const dock=document.getElementById('placementDock'),fields=dock?.querySelector('.placement-fields');
+if(fields){const settings=document.createElement('details'),summary=document.createElement('summary');settings.id='placementSettings';settings.append(summary);fields.before(settings);settings.append(fields);const phone=matchMedia('(max-width:700px)'),update=()=>{const v=id=>document.getElementById(id)?.value||'—';summary.textContent='패널 '+v('pvWidth')+'×'+v('pvLength')+'mm · '+v('pvWatts')+'W · '+v('pvTilt')+'° · 이격 '+v('pvSetback')+'m  (규격·각도 수정)';};settings.open=!phone.matches;phone.addEventListener('change',()=>{settings.open=!phone.matches;});dock.addEventListener('input',update);dock.addEventListener('change',update);window.addEventListener('solar-layout',update);document.getElementById('applyAngle')?.addEventListener('click',()=>{settings.open=true;},true);update();}
