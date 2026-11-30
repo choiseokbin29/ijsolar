@@ -618,7 +618,7 @@ byId('search').onsubmit = async event => {
     const mode=byId('pvMode');
     if(mode){mode.value=designMode;mode.dispatchEvent(new Event('change'));}
     if(designMode==='roof'){
-      byId('status').textContent='건물 설계 · 위성사진에서 실제 건물선을 지정하거나 사진 분석 후보를 확인하세요.';
+      byId('status').textContent='건물 설계 · 입력 주소의 API 건물 외곽을 조회합니다.';await byId('buildingLookup')?.onclick();if(lookup!==activeLookup)return;
     }else{
       byId('status').textContent='필지 설계 · 토지 좌표를 적용했습니다. 패널 규격을 확인하고 패널 배치를 누르세요.';
     }
