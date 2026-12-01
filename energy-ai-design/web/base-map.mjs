@@ -162,6 +162,10 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
       return svgElement('circle',{cx,cy,r:2.8,fill:'#b92e35',stroke:'#fff','stroke-width':'.9'});
     });
     const solar=[];
+    const compass=svgElement('g',{'data-direction-compass':'map','aria-label':'지도 방향 · 북쪽 위'}),cx=width-38,cy=42;
+    compass.append(svgElement('circle',{cx,cy,r:22,fill:'#fff','fill-opacity':'.94',stroke:'#78978b','stroke-width':1.2}));
+    for(const [dx,dy,label,color]of [[0,-15,'N','#d44545'],[15,0,'E','#256f59'],[0,15,'S','#7c8990'],[-15,0,'W','#7c8990']]){compass.append(svgElement('line',{x1:cx,y1:cy,x2:cx+dx,y2:cy+dy,stroke:color,'stroke-width':label==='N'?2.5:1.5}));const t=svgElement('text',{x:cx+dx*1.45,y:cy+dy*1.45+3,'text-anchor':'middle','font-size':9,'font-weight':700,fill:color});t.textContent=label;compass.append(t);}
+    solar.push(compass);
     for(const [items,fill,stroke] of [[solarLayout.buildings,'#f2dfb9','#a16a22'],[solarLayout.panels,'#163d68','#a9c8e7']])for(const p of items){
       const corners=(p.points||[[p.x,p.y],[p.x+p.w,p.y],[p.x+p.w,p.y+p.h],[p.x,p.y+p.h]]).map(point=>project(world(point)));
       solar.push(svgElement('path',{d:corners.map((p,i)=>(i?'L':'M')+p.join(',')).join(' ')+' Z',fill,stroke,'fill-opacity':solarLayout.opacity??.45,'stroke-width':'.7'}));
