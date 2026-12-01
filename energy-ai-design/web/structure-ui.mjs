@@ -54,7 +54,11 @@ export function installStructurePlanner(parent,{standalone=false}={}){
  }
  if(result&&result.structure.cfg.solidMembers){try{out+=memberSolids(result).parts.flatMap(part=>part.faces.map(face=>poly(face,part.kind==='bolt'?'#334454':part.kind==='plate'?'#b79256':'#8497a0','#354c56',.8))).join('')}catch(e){get('structureMessage').textContent=e.message}}
  if(result&&s.cfg.showConnections!==false){try{out+=connectionPreviewParts(result).flatMap(p=>p.faces.map(f=>poly(f,p.kind==='plate'?'#d1af68':'#425b6c','#41575a',.95))).join('')}catch(e){get('structureMessage').textContent='연결부 표시: '+e.message}}
- svg.innerHTML=out+`<text x="18" y="28" fill="#244e4b" font-size="16">${view==='iso'?'입체도':view==='front'?'정면':view==='rear'?'후면':'단면'} · 패널 ${panels.length}장 · 지적선·선택 표면</text>`;
+ const ex=frame?.ex||[1,0],ey=frame?.ey||[0,1],northModel=[ex[1],ey[1]],eastModel=[ex[0],ey[0]],origin2=projection([0,0,0]);
+ const screenDirection=d=>{const q=projection([d[0],d[1],0]);return [q[0]-origin2[0],-(q[1]-origin2[1]),q[2]-origin2[2]]};
+ const ray=(d,name,color)=>{const [dx,dy]=screenDirection(d),length=Math.hypot(dx,dy);if(length<1e-5){const pos={N:[0,-25],E:[25,0],S:[0,31],W:[-25,0]}[name];return `<text x="${pos[0]}" y="${pos[1]}" text-anchor="middle" font-size="8" font-weight="700" fill="${color}">${name}·깊이</text>`}const x=dx/length*17,y=dy/length*17,lx=dx/length*25,ly=dy/length*25+3;return `<line x1="0" y1="0" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${color}" stroke-width="${name==='N'?2.5:1.5}"/><text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="${color}">${name}</text>`};
+ const compass=`<g data-direction-compass="structure" aria-label="지도 북쪽 기준 구조물 방위표시" transform="translate(850 65)"><circle r="29" fill="#fff" fill-opacity=".95" stroke="#78978b" stroke-width="1.2"/>${ray(northModel,'N','#d44545')}${ray(eastModel,'E','#256f59')}${ray(northModel.map(v=>-v),'S','#7c8990')}${ray(eastModel.map(v=>-v),'W','#7c8990')}</g>`;
+ svg.innerHTML=out+compass+`<text x="18" y="28" fill="#244e4b" font-size="16">${view==='iso'?'입체도':view==='front'?'정면':view==='rear'?'후면':'단면'} · 패널 ${panels.length}장 · N/E/S/W 지도 기준</text>`;
  }
  let picked=null,tap=null;
  const selection=document.createElement('p');selection.className='struct-note';get('structureScene').after(selection);
