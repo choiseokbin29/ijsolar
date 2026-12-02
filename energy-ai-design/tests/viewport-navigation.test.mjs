@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {wheelZoomBox,workspaceControl,installSvgNavigation} from '../web/viewport-navigation.mjs';
+const original=[0,0,900,500],anchor=[630,175];
+const zoom=wheelZoomBox(original,anchor,-80);assert(zoom[2]<900);assert.equal(zoom[2]/zoom[3],1.8);
+for(const i of [0,1])assert(Math.abs((anchor[i]-zoom[i])/zoom[i+2]-(anchor[i]-original[i])/original[i+2])<1e-10);
+let b=original;for(let i=0;i<200;i++)b=wheelZoomBox(b,anchor,-120,original);assert.equal(b[2],900/16);
+for(let i=0;i<300;i++)b=wheelZoomBox(b,anchor,120,original);assert.equal(b[2],1800);
+assert(workspaceControl({closest:()=>({})}));assert.equal(workspaceControl({closest:()=>null}),false);
+const handlers={},pane={addEventListener:(n,f)=>handlers[n]=f,querySelectorAll:()=>[svg]};let current=[...original];
+const svg={viewBox:{get baseVal(){return {x:current[0],y:current[1],width:current[2],height:current[3]}}},getScreenCTM:()=>({inverse:()=>({})}),createSVGPoint:()=>({matrixTransform(){return {x:this.x,y:this.y}}}),setAttribute:(k,v)=>current=v.split(' ').map(Number),clientHeight:500};
+installSvgNavigation(pane);let prevented=0,stopped=0;handlers.wheel({target:{closest:q=>q==='svg'?svg:null},clientX:630,clientY:175,deltaY:-80,deltaMode:0,preventDefault:()=>prevented++,stopPropagation:()=>stopped++});assert(current[2]<900);assert.equal(prevented,1);assert.equal(stopped,1);handlers['workspace-view-reset']();assert.deepEqual(current,original);
+console.log('PASS cursor anchor, aspect ratio, zoom limits, control exclusion, wheel handling and reset');
