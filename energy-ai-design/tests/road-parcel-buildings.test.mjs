@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {buildingLookupDiagnostics} from '../web/building-parcel.mjs';
+const geometry={type:'Polygon',coordinates:[[[0,0],[10,0],[10,10],[0,10],[0,0]]]},pnu='4150011200107800007';
+const site={query:'경기도 이천시 단월동 780-7',features:[{pnu,geometry,landCategory:'도'}]};
+const other={geometry,properties:{bd_mgt_sn:'4150011200102500003003960',rd_nm:'진상미로',buld_no:'2067-4'}};
+const r=buildingLookupDiagnostics(site,[other]);assert.equal(r.roadParcel,true);assert.equal(r.exact,0);assert.equal(r.spatial,1);assert.deepEqual(r.features,[]);
+assert.equal(buildingLookupDiagnostics({...site,features:[{pnu,geometry,landCategory:'대'}]},[other]).features.length,1);
+const exact={...other,properties:{...other.properties,bd_mgt_sn:pnu+'00001'}};assert.equal(buildingLookupDiagnostics(site,[exact,other]).features[0].lookupMatch,'exact');
+assert.equal(buildingLookupDiagnostics({...site,query:'경기도 이천시 진상미로 2067-4'},[other]).exact,1);
+console.log('PASS road parcel blocks geometric neighbours, preserves exact address matches and ordinary parcel candidates');
