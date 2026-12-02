@@ -1,6 +1,7 @@
+import {matchRoofCandidates} from './roof-candidate-match.mjs';
 // Browser-local image analysis: colour regions -> morphology -> oriented roof rectangles.
 // Proposals require visual confirmation; imagery is never treated as surveyed geometry.
-export function detectRoofCandidates({data,width,height}, {mask=null,minArea=80,maxCandidates=18}={}) {
+export function detectRoofCandidates({data,width,height}, {mask=null,minArea=80,maxCandidates=18,targetRing=null}={}) {
  const n=width*height,classes=new Uint8Array(n);
  for(let i=0;i<n;i++){if(mask&&!mask[i])continue;const r=data[i*4],g=data[i*4+1],b=data[i*4+2],max=Math.max(r,g,b),min=Math.min(r,g,b),delta=max-min,bright=(r+g+b)/3;
  if(bright<28)continue;
@@ -27,12 +28,13 @@ export function detectRoofCandidates({data,width,height}, {mask=null,minArea=80,
  // Separate parallel roofs when thin paths/shadows connect colour regions.
  if(tail>1500&&Math.min(best.w,best.h)>35){let splitBest=null;
  for(let deg=0;deg<180;deg+=2){const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a),hist=new Map();for(let k=0;k<tail;k++){const i=queue[k],x=i%width,y=Math.floor(i/width),v=Math.round(-x*s+y*c);hist.set(v,(hist.get(v)||0)+1)}const lo=Math.min(...hist.keys()),hi=Math.max(...hist.keys());let peak=0;const smooth=[];for(let v=lo;v<=hi;v++){const count=((hist.get(v-1)||0)+(hist.get(v)||0)+(hist.get(v+1)||0))/3;smooth.push(count);peak=Math.max(peak,count)}if(peak<35)continue;const runs=[];let begin=null;for(let v=lo;v<=hi+1;v++){const on=v<=hi&&smooth[v-lo]>peak*.62;if(on&&begin===null)begin=v;if(!on&&begin!==null){if(v-begin>=8)runs.push([begin,v-1]);begin=null}}if(runs.length<2||runs.length>10)continue;const parts=[];let pixels=0;for(const [v0,v1]of runs){let u0=Infinity,u1=-Infinity,count=0;for(let k=0;k<tail;k++){const i=queue[k],x=i%width,y=Math.floor(i/width),v=-x*s+y*c;if(v<v0||v>v1)continue;const u=x*c+y*s;u0=Math.min(u0,u);u1=Math.max(u1,u);count++}const w=u1-u0,h=v1-v0,fill=count/((w+1)*(h+1));if(w/h<2.3||fill<.7||count<minArea)continue;pixels+=count;const points=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>[u*c-v*s,u*s+v*c]);parts.push({points,score:Math.min(.95,fill*.72+.1),fill,pixels:count,center:[(u0+u1)/2*c-(v0+v1)/2*s,(u0+u1)/2*s+(v0+v1)/2*c],colour:cls,method:'영상 색상·분리 외곽 분석'})}const merit=pixels/tail;if(parts.length>=2&&merit>.55&&(!splitBest||merit>splitBest.merit))splitBest={parts,merit};
- }if(splitBest){candidates.push(...splitBest.parts);continue}}
+ }if(splitBest){candidates.push(...splitBest.parts);if(!targetRing)continue}}
  const fill=tail/best.area,aspect=Math.max(best.w,best.h)/Math.min(best.w,best.h);if(fill<.57||aspect>18||Math.min(best.w,best.h)<7)continue;
  let {c,s,loX,loY,hiX,hiY}=best;const back=([u,v])=>[u*c-v*s,u*s+v*c];let points=[[loX,loY],[hiX,loY],[hiX,hiY],[loX,hiY]].map(back);if(best.h>best.w)points=[points[1],points[2],points[3],points[0]];
  const score=Math.min(.95,fill*.72+(cls<=2?.2:.1));candidates.push({points,score,fill,pixels:tail,center:[sx/tail,sy/tail],colour:cls,method:'영상 색상·외곽 분석'});
  }
  }
+ if(targetRing)return matchRoofCandidates(candidates,targetRing,{maxCandidates});
  candidates.sort((a,b)=>b.score-a.score||b.pixels-a.pixels);
  const selected=[];for(const c of candidates){if(selected.some(q=>Math.hypot(c.center[0]-q.center[0],c.center[1]-q.center[1])<Math.sqrt(Math.min(c.pixels,q.pixels))*.6))continue;selected.push(c);if(selected.length>=maxCandidates)break}return selected;
 }
