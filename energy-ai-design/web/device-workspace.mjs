@@ -66,3 +66,46 @@ if(panel){
 // Keep the map available on narrow screens without hiding any editable parameter.
 const dock=document.getElementById('placementDock'),fields=dock?.querySelector('.placement-fields');
 if(fields){const settings=document.createElement('details'),summary=document.createElement('summary');settings.id='placementSettings';settings.append(summary);fields.before(settings);settings.append(fields);const phone=matchMedia('(max-width:700px)'),update=()=>{const v=id=>document.getElementById(id)?.value||'—';summary.textContent='패널 '+v('pvWidth')+'×'+v('pvLength')+'mm · '+v('pvWatts')+'W · '+v('pvTilt')+'° · 이격 '+v('pvSetback')+'m  (규격·각도 수정)';};settings.open=false;dock.addEventListener('input',update);dock.addEventListener('change',update);window.addEventListener('solar-layout',update);document.getElementById('applyAngle')?.addEventListener('click',()=>{settings.open=true;},true);update();}
+
+// Three compact control rows above pane 1; keep original nodes and handlers.
+function compactMapTools(){
+ const dock=document.getElementById('placementDock'),toolbar=dock?.querySelector('.design-toolbar'),settings=document.getElementById('placementSettings');
+ if(!toolbar||!settings||!document.getElementById('manualRoofStart')||document.getElementById('mapExtraTools'))return false;
+ const byId=id=>document.getElementById(id),more=document.createElement('details'),summary=document.createElement('summary'),content=document.createElement('div');
+ more.id='mapExtraTools';summary.textContent='도구·후보';content.className='map-extra-content';more.append(summary,content);
+ const photo=byId('photoEdit');if(photo)content.append(photo);
+ const inset=byId('showInset50mm')?.closest('label');
+ for(const node of [inset,byId('buildingList'),byId('apiDimensions'),byId('pvStats'),byId('stepStatus'),byId('roofScenarioReview')])if(node)content.append(node);
+ const utilities=document.createElement('div');utilities.id='mapUtilityRow';
+ const buildings=document.createElement('select');buildings.id='mapBuildingSelect';buildings.setAttribute('aria-label','설치 건물 선택');
+ utilities.append(settings,buildings,more);dock.append(utilities);
+ const updateBuildings=()=>{const list=byId('buildingList'),buttons=[...list.querySelectorAll('button')],previous=buildings.value;buildings.replaceChildren();buildings.add(new Option(buttons.length?'건물 선택':'조회 후 선택',''));buttons.forEach((b,i)=>buildings.add(new Option(b.textContent,String(i))));buildings.value=previous;};
+ updateBuildings();new MutationObserver(updateBuildings).observe(byId('buildingList'),{childList:true,subtree:true,characterData:true});
+ buildings.onchange=()=>{if(buildings.value!=='')byId('buildingList').querySelectorAll('button')[Number(buildings.value)]?.click();};
+ const texts={manualRoofStart:'건물선',buildingLookup:'건물 조회',applyLayout:'패널 배치',applyAngle:'각도',automaticRoofScenario:'처마 찾기',buildingCorrection:'보정'};
+ for(const [id,text]of Object.entries(texts)){const button=byId(id);if(button){button.title=button.textContent;button.setAttribute('aria-label',button.textContent);button.textContent=text;}}
+ const mode=byId('pvMode');mode.setAttribute('aria-label','설치 대상');mode.closest('label').classList.add('map-mode-control');for(const node of [...mode.closest('label').childNodes])if(node.nodeType===3)node.textContent='';mode.options[0].textContent='토지형';mode.options[1].textContent='건물형';
+ const zoom=[...toolbar.querySelectorAll('button')].find(b=>b.textContent.includes('200%'));
+ const order=[mode.closest('label'),byId('buildingLookup'),byId('manualRoofStart'),byId('automaticRoofScenario'),byId('applyLayout'),byId('applyAngle'),byId('buildingCorrection'),zoom];for(const node of order)if(node)toolbar.append(node);
+ for(const id of ['automaticRoofScenario','photoEdit'])byId(id)?.addEventListener('click',()=>{settings.open=false;more.open=true;});
+ byId('roofAccept')?.addEventListener('click',()=>{more.open=false;});
+ settings.addEventListener('toggle',()=>{if(settings.open)more.open=false;});more.addEventListener('toggle',()=>{if(more.open)settings.open=false;});
+ // Both help and full-screen controls remain available in the compact menu.
+ const bar=document.querySelector('#parcelBaseMap .device-workspace-bar');if(bar)content.prepend(bar);
+ const settingsSummary=settings.querySelector('summary');const shortSettings=()=>{if(settingsSummary.textContent!=='규격·각도'){settingsSummary.title=settingsSummary.textContent;settingsSummary.textContent='규격·각도';}};shortSettings();new MutationObserver(shortSettings).observe(settingsSummary,{childList:true,characterData:true,subtree:true});
+ const css=document.createElement('style');css.textContent=`
+ #parcelBaseMap #placementDock{padding:3px 0!important;container-type:inline-size}
+ #parcelBaseMap #placementDock .design-toolbar{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px!important;margin:0 0 3px!important}
+ #parcelBaseMap #placementDock .design-toolbar>button,#parcelBaseMap #placementDock .design-toolbar>label{box-sizing:border-box;min-width:0!important;width:100%!important;min-height:28px!important;height:28px!important;margin:0!important;padding:2px 3px!important;font-size:12px!important;line-height:1!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #parcelBaseMap #placementDock .map-mode-control{font-size:0!important;display:block!important}
+ #parcelBaseMap #placementDock .map-mode-control select{width:100%!important;box-sizing:border-box;height:28px!important;min-height:28px!important;margin:0!important;font-size:12px!important;padding:2px!important}
+ #mapUtilityRow{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:3px;position:relative}
+ #parcelBaseMap #placementDock #placementSettings,#mapExtraTools{position:static;margin:0!important;padding:0!important;border:0!important;min-width:0}
+ #parcelBaseMap #placementDock #placementSettings>summary,#mapExtraTools>summary,#mapBuildingSelect{box-sizing:border-box;display:block;width:100%;height:27px;min-height:27px!important;margin:0!important;padding:5px!important;font:12px system-ui!important;line-height:16px!important;background:#edf5f1;border:1px solid #c1d7cc;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+ #placementSettings>.placement-fields,#mapExtraTools>.map-extra-content{position:absolute!important;left:0;right:0;top:31px;z-index:40;max-height:280px;overflow:auto;box-sizing:border-box;padding:8px!important;background:white;border:1px solid #aac8b9;border-radius:6px;box-shadow:0 5px 16px #153e3930}
+ #placementSettings:not([open])>.placement-fields,#mapExtraTools:not([open])>.map-extra-content{display:none!important}
+ #mapExtraTools p{font-size:12px!important;line-height:1.35!important;margin:5px 0!important}
+ #mapExtraTools #roofScenarioReview{padding:0;border:0}#mapExtraTools .device-workspace-bar{margin:0!important}
+ `;document.head.append(css);return true;
+}
+if(!compactMapTools()){const ready=new MutationObserver(()=>{if(compactMapTools())ready.disconnect();});ready.observe(document.body,{childList:true,subtree:true});}
