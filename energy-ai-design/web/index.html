@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 13974)
-Total output lines: 903
-
 <!doctype html>
 <html lang="ko">
 <meta charset="utf-8">
@@ -277,7 +274,189 @@ window.addEventListener('proposal-structure-result',e=>{proposalStructure=e.deta
 window.addEventListener('solar-layout',()=>{proposalRevision++;proposalJob?.abort();clearProposal(byId('proposalDownloadLinks'));const status=byId('proposalDownloadStatus');if(status)status.textContent='현재 설계로 제안서와 참고자료를 생성하세요.';});
 window.addEventListener('solar-layout-report',async({detail})=>{const button=byId('customerProposalMake'),status=byId('proposalDownloadStatus'),links=byId('proposalDownloadLinks');proposalJob?.abort();const controller=new AbortController(),revision=proposalRevision;proposalJob=controller;const cancel=byId('customerProposalCancel');cancel.hidden=false;cancel.onclick=()=>controller.abort();button.disabled=true;status.textContent='배치도·접합 CAD·전체 출력 이미지를 만드는 중입니다…';try{const assertCurrent=()=>{controller.signal.throwIfAborted();if(revision!==proposalRevision)throw Error('설계가 변경됐습니다. 현재 설계로 다시 생성하세요.');};const {requireCurrentDesign}=await import('/design-state.mjs');detail={...detail,layout:requireCurrentDesign(detail.layout)};let maps=null;try{maps=await reportMaps({proposal:true})}catch{}assertCurrent();proposalStructure=null;if(detail.layout.structure){const {backgroundJob}=await import('/background-job.mjs');proposalStructure=await backgroundJob('structure-views',{layout:detail.layout},{signal:controller.signal,onProgress:message=>{if(revision===proposalRevision)status.textContent=message;}});}assertCurrent();const output=await customerProposal(detail,{image:maps?.work||'',structureViews:proposalStructure,onProgress:message=>{if(revision===proposalRevision)status.textContent=message;},assertCurrent,signal:controller.signal});assertCurrent();showProposal(output,links,detail.address);window.dispatchEvent(new CustomEvent('shared-proposal-ready',{detail:{pdf:output.pdf,layout:detail.layout,project:detail.project,maps,address:detail.address}}));status.textContent=`전체 ${output.pages.length}쪽 준비 완료 · 아래에서 모든 페이지를 확인하고 PDF 또는 이미지·행정 참고자료 ZIP을 저장하세요.`;}catch(error){if(proposalJob===controller&&revision===proposalRevision)status.textContent=error.name==='AbortError'?'출력 생성 취소됨 · 다운로드를 만들지 않았습니다.':'제안서 생성 실패 · '+error.message;}finally{if(proposalJob===controller){proposalJob=null;button.disabled=false;cancel.hidden=true;}}});
 window.addEventListener('shared-report-maps',async({detail})=>{try{detail.resolve(await reportMaps({proposal:true}))}catch(error){detail.reject(error)}});
-window.addEventListener('solar-photo-export',async({detail})=>{const status=byId('pvStats');try{status.textContent='위성사진 배치도를 생성하고 있습니다…';byId('baseMapType').value='Satellite';byId('baseMapType').dispatchEvent(new Event('change'));const maps=await reportMaps();if(!maps?.work)throw Error('배경지도를 불…1974 tokens truncated…toFixed(3) + ' m';
+window.addEventListener('solar-photo-export',async({detail})=>{const status=byId('pvStats');try{status.textContent='위성사진 배치도를 생성하고 있습니다…';byId('baseMapType').value='Satellite';byId('baseMapType').dispatchEvent(new Event('change'));const maps=await reportMaps();if(!maps?.work)throw Error('배경지도를 불러온 뒤 다시 저장하세요.');const a=document.createElement('a');a.href=maps.work;a.download='태양광_'+(detail.mode==='roof'?'건물형':'토지형')+'_'+detail.count+'장.jpg';a.click();status.textContent='위성사진 배치도 다운로드를 요청했습니다. '+detail.count+'장 · '+detail.kw.toFixed(2)+'kW';}catch(e){status.textContent=e.message;}});
+
+function recordParcel(data,alreadyRendered=false) {
+  const pnu = data.features[0]?.pnu;
+  if (!/^\d{19}$/.test(pnu) || !data.features.every(feature => feature.pnu === pnu)) return;
+  const saved = {...data,marks:parcelHistory.get(pnu)?.marks ?? marks};
+  parcelHistory.set(pnu,saved);
+  selectedParcels.add(pnu);
+  renderParcelHistory();
+  if(alreadyRendered&&selectedParcels.size===1)displayedSelection=pnu+':'+data.retrievedAt;
+  showSelectedParcels();
+}
+
+function renderParcelHistory() {
+  const list = byId('parcelSelections');
+  list.replaceChildren();
+  for (const [pnu,data] of parcelHistory) {
+    const input = Object.assign(document.createElement('input'),{type:'checkbox',checked:selectedParcels.has(pnu)});
+    const label = document.createElement('label');
+    label.append(input,document.createTextNode(data.features[0].address || pnu));
+    input.onchange = () => {
+      if (input.checked) selectedParcels.add(pnu);
+      else selectedParcels.delete(pnu);
+      updateParcelSelection();
+      showSelectedParcels();
+    };
+    list.append(label);
+  }
+  byId('parcelHistory').hidden = !parcelHistory.size;
+  updateParcelSelection();
+}
+
+function updateParcelSelection() {
+  byId('combineParcels').disabled = !selectedParcels.size;
+  byId('parcelHistoryStatus').textContent = selectedParcels.size + '개 선택';
+}
+
+let displayedSelection = '';
+
+function showSelectedParcels(scroll = false) {
+  const selection = [...parcelHistory].filter(([pnu]) => selectedParcels.has(pnu));
+  const signature = selection.map(([pnu,data]) => pnu + ':' + data.retrievedAt).join('|');
+  if (!selection.length) {
+    displayedSelection = '';
+    resetLookup();
+    byId('parcelHistoryStatus').textContent = '보고서에 넣을 필지를 선택하세요.';
+    return;
+  }
+  if (displayedSelection !== signature || byId('result').hidden) {
+    resetLookup();
+    const parcels = selection.map(([,data]) => data);
+    const data = parcels.length === 1 ? parcels[0] : {
+      crs:'EPSG:5179',source:'브이월드 연속지적도',retrievedAt:parcels.map(data => data.retrievedAt).sort().at(-1),
+      features:parcels.flatMap(data => data.features),
+      marks:parcels.flatMap((data,index) => (data.marks ?? []).map(mark => ({...mark,id:(index+1)+'-'+mark.id})))
+    };
+    show(data);
+    displayedSelection = byId('result').hidden ? '' : signature;
+  }
+  if (!byId('result').hidden) {
+    byId('parcelHistoryStatus').textContent = selection.length + '개 선택 · 도면과 보고서에 포함';
+    if (scroll) byId('parcelBaseMap').scrollIntoView({block:'start'});
+  }
+}
+
+byId('combineParcels').onclick = () => showSelectedParcels(true);
+
+function showLocationPending(address, message) {
+  byId('locationHeading').textContent = '필지 조회 결과';
+  byId('resolvedAddress').textContent = address;
+  byId('locationCoords').textContent = message;
+  byId('baseMap').hidden = true;
+  byId('mapLink').hidden = true;
+  byId('location').hidden = false;
+}
+
+function showLocation({address, coordinates:[lon, lat]}) {
+  byId('locationHeading').textContent = '주소 위치';
+  byId('baseMap').hidden = false;
+  byId('mapLink').hidden=false;
+  byId('mapLink').textContent = '지도에서 위치 확인';
+  byId('resolvedAddress').textContent = address;
+  byId('locationCoords').textContent = `위도 ${lat.toFixed(7)} · 경도 ${lon.toFixed(7)} (WGS84)`;
+  const box = [lon-.002, lat-.0014, lon+.002, lat+.0014].join(',');
+  byId('baseMap').src = 'https://www.openstreetmap.org/export/embed.html?' +
+    new URLSearchParams({bbox:box, layer:'mapnik', marker:`${lat},${lon}`});
+  byId('mapLink').href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=19/${lat}/${lon}`;
+  byId('location').hidden = false;
+}
+
+byId('clearLookup').onclick = () => {
+  addressPair.hidden=true;
+  window.dispatchEvent(new CustomEvent('parcel-plan-clear'));
+  resetLookup();
+  current = undefined; marks = []; polygons = []; boundaryPoints = [];
+  parcelHistory.clear(); selectedParcels.clear();
+  renderParcelHistory();
+  byId('query').value = '';
+  byId('status').textContent = '조회 결과를 비웠습니다. 새 지번을 입력하세요.';
+  byId('query').focus();
+};
+
+function resetLookup() {
+  updateBaseMap(null);
+  displayedSelection = '';
+  activeLookup++;
+  byId('location').hidden = true;
+  byId('baseMap').removeAttribute('src');
+  byId('result').hidden = true;
+  byId('report').hidden = true;
+  pdfRevision++;
+  byId('reportStatus').hidden = true;
+  byId('coordinateTable').open = false;
+  byId('downloadStatus').textContent = '';
+  byId('resultTextLabel').hidden = true;
+  byId('resultText').hidden = true;
+  byId('resultText').value = '';
+  return activeLookup;
+}
+let polygons = [];
+let marks = [];
+let gridLines = [];
+let boundaryPoints = [];
+let selectedBoundary;
+let mapBounds;
+let gridMessage = '';
+let gridError = '';
+const svg = (name, attributes) => {
+  const element = document.createElementNS('http://www.w3.org/2000/svg',name);
+  for (const [key,value] of Object.entries(attributes)) element.setAttribute(key,value);
+  return element;
+};
+function renderMarks() {
+  const group = byId('pointLayer');
+  group.replaceChildren();
+  const table = byId('marks');
+  table.replaceChildren();
+  for (const {id, kind, x, y} of marks) {
+    group.append(svg('circle',{cx:x,cy:-y,r:.25,fill:'#004ead'}));
+    const label = svg('text',{x:x+.35,y:-y-.35,fill:'#004ead','font-size':'.85',class:'mark'});
+    label.textContent = id;
+    group.append(label);
+    const row = table.insertRow();
+    for (const value of [id,kind,x.toFixed(3),y.toFixed(3)]) row.insertCell().textContent = value;
+  }
+}
+function addMark(x, y, kind) {
+  marks.push({id:'M-'+String(marks.length+1).padStart(2,'0'),kind,x,y});
+  const pnu = current?.features[0]?.pnu;
+  if (parcelHistory.has(pnu) && current.features.every(feature => feature.pnu === pnu)) parcelHistory.get(pnu).marks = marks;
+  byId('pointStatus').textContent = marks.at(-1).id + ' 표시 완료';
+  renderMarks();
+}
+function renderBoundaryLabels(layer = byId('boundaryLayer'), visible = byId('showBoundaryLabels').checked) {
+  if (!layer || !mapBounds) return;
+  layer.replaceChildren();
+  const {left, right, top, bottom} = mapBounds;
+  const map = byId('map');
+  const units = Math.max((right-left) / (map.clientWidth || 320), (top-bottom) / (map.clientHeight || 300));
+  for (const point of boundaryPoints) {
+    const {x,y,index,reference} = point;
+    const active = index === selectedBoundary;
+    const circle = svg('circle',{cx:x,cy:-y,r:units*(active ? 6 : 4),fill:active?'#df2020':'#a01b1b',
+      stroke:'white','stroke-width':1.1,'vector-effect':'non-scaling-stroke'});
+    circle.dataset.boundaryIndex = index;
+    circle.style.cursor = 'pointer';
+    layer.append(circle);
+    if (!visible && !active) continue;
+    const label = svg('text',{x:x+(x>(left+right)/2 ? -7 : 7)*units,
+      y:-y+(y>top-16*units ? 14 : -7)*units, 'text-anchor':x>(left+right)/2?'end':'start',
+      'font-size':(active ? 13 : 10)*units, 'font-weight':active?'700':'600',class:'boundary-label'});
+    label.textContent = active ? reference + ' · ' + x.toFixed(3) + ', ' + y.toFixed(3) :
+      (polygons.length === 1 && polygons[0].length === 1 ? point.number : reference);
+    layer.append(label);
+  }
+}
+
+function selectBoundaryPoint(index) {
+  const point = boundaryPoints[index];
+  if (!point) return;
+  selectedBoundary = index;
+  const readout = byId('boundaryReadout');
+  readout.textContent = '경계점 ' + point.reference + ' · 동 ' + point.x.toFixed(3) + ' m · 북 ' + point.y.toFixed(3) + ' m';
   readout.hidden = false;
   renderBoundaryLabels();
 }
