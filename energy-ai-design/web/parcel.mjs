@@ -97,7 +97,7 @@ export async function resolveSite(value) {
   });
   if(new Set(matches.map(f=>String(f.properties.pnu))).size!==1)throw Error('주소 위치의 필지 경계를 하나로 확인하지 못했습니다. 시·군을 포함한 상세 주소로 다시 조회하세요.');
   const parcelAddress=matches[0].properties.addr||(!road?(response?.refined?.text||query):'');
-  const site={crs:'EPSG:5179',source:'브이월드 도로명·지번 주소 조회',retrievedAt:new Date().toISOString(),roadAddress:road?(response?.refined?.text||query):undefined,parcelAddress,query,features:matches.map(f=>({geometry:f.geometry,pnu:String(f.properties.pnu),address:parcelAddress||query}))};
+  const site={crs:'EPSG:5179',source:'브이월드 도로명·지번 주소 조회',retrievedAt:new Date().toISOString(),roadAddress:road?(response?.refined?.text||query):undefined,parcelAddress,query,features:matches.map(f=>({geometry:f.geometry,pnu:String(f.properties.pnu),address:parcelAddress||query,landCategory:String(f.properties.jibun||'').trim().match(/([가-힣]+)$/)?.[1]||''}))};
   if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('site-address-resolved',{detail:site}));
   return site;
 }
