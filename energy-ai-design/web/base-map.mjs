@@ -176,8 +176,12 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     if(buildingLines)for(const ring of solarLayout.insets||[]){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ffffff','stroke-width':2,'stroke-dasharray':'6 4'}));}
     for(const ring of visible.ridges){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ffe051','stroke-width':3}));}
     if(buildingLines&&solarLayout.correction)for(const [name,ring,color,dash]of [['building',solarLayout.correction.points,'#ffffff',''],['setback',solarLayout.correction.inset,'#ffab31','7 5']]){if(!ring?.length)continue;const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polygon',{'data-correction-outline':name,points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:color,'stroke-width':3,'stroke-dasharray':dash,'pointer-events':'none'}));}
-    for(const [i,p]of visible.controlPoints.entries()){const [x,y]=project(world(p)),label=svgElement('text',{x:x+9,y:y-9,fill:'white',stroke:'#142e31','stroke-width':3,'paint-order':'stroke','font-size':16});label.textContent=String(i+1);solar.push(label);}
-    for(const [i,p]of visible.controlPoints.entries()){const [cx,cy]=project(world(p));solar.push(svgElement('circle',{cx,cy,r:7,fill:'#ff344e',stroke:'white','stroke-width':2}));}
+    for(const [i,p]of visible.controlPoints.entries()){
+      const [cx,cy]=project(world(p)),selected=i===selectedRoofPoint,highlight=selected||i===hoverRoofPoint;
+      if(highlight)solar.push(svgElement('circle',{cx,cy,r:17,fill:'#ffd65a','fill-opacity':'.3',stroke:'#ffd65a','stroke-width':2,'pointer-events':'none'}));
+      solar.push(svgElement('circle',{cx,cy,r:highlight?10:7,fill:highlight?'#ffd65a':'#ff344e',stroke:'white','stroke-width':2,'data-roof-control':i,'aria-label':'처마선 모서리 '+(i+1)}));
+      if(highlight){const label=svgElement('text',{x:cx+15,y:cy-15,fill:'#fff',stroke:'#142e31','stroke-width':4,'paint-order':'stroke','font-size':15,'pointer-events':'none'});label.textContent=(i+1)+'번 점 · 끌어서 이동';solar.push(label);}
+    }
     if(solarLayout.structure)for(const block of solarLayout.structure.blocks){const points=block.shadowWorld.map(q=>project(world(q)));solar.unshift(svgElement('polygon',{points:points.map(q=>q.join(',')).join(' '),fill:'#8564bc','fill-opacity':'.2',stroke:'#8564bc','stroke-width':1,'pointer-events':'none'}));}
     boundary.replaceChildren(...halos,...paths,...solar,...dots);emitCursor();
     drawGps();
@@ -555,7 +559,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     };
   }
 
-  let roofDrag=null;
+  let roofDrag=null,selectedRoofPoint=-1,hoverRoofPoint=-1;
   const pointerCoordinate=e=>{const box=viewport.getBoundingClientRect(),size=256*2**zoom;return projectedFromWorld([center[0]+(e.clientX-box.left-viewport.clientLeft-viewport.clientWidth/2)/size,center[1]+(e.clientY-box.top-viewport.clientTop-viewport.clientHeight/2)/size])};
   // A gesture belongs only to the image surface where it started.
   const inImage=event=>{const b=viewport.getBoundingClientRect();return event.clientX>=b.left&&event.clientX<=b.right&&event.clientY>=b.top&&event.clientY<=b.bottom};
@@ -583,13 +587,19 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   window.addEventListener('scroll',cancelMapGesture,{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelMapGesture()});
 
-  function roofControlAt(event){if(solarLayout.editableRoof===false||solarLayout.mode!=='roof'||!buildingLines||mapControl(event.target))return -1;const box=viewport.getBoundingClientRect(),size=256*2**zoom,proj=pixelProjection(size,center[0]*size-viewport.clientWidth/2,center[1]*size-viewport.clientHeight/2);return (solarLayout.controlPoints||[]).findIndex(p=>{const q=proj(world(p));return Math.hypot(q[0]-(event.clientX-box.left-viewport.clientLeft),q[1]-(event.clientY-box.top-viewport.clientTop))<22})}
-  viewport.onpointerleave=()=>viewport.classList.remove('map-control-hover');
+  function roofControlAt(event){
+    if(solarLayout.editableRoof===false||solarLayout.mode!=='roof'||!buildingLines||mapControl(event.target))return -1;
+    const box=viewport.getBoundingClientRect(),size=256*2**zoom,proj=pixelProjection(size,center[0]*size-viewport.clientWidth/2,center[1]*size-viewport.clientHeight/2);
+    let nearest=event.pointerType==='touch'?30:22,index=-1;
+    (solarLayout.controlPoints||[]).forEach((p,i)=>{const q=proj(world(p)),distance=Math.hypot(q[0]-(event.clientX-box.left-viewport.clientLeft),q[1]-(event.clientY-box.top-viewport.clientTop));if(distance<nearest){nearest=distance;index=i;}});
+    return index;
+  }
+  viewport.onpointerleave=()=>{viewport.classList.remove('map-control-hover');if(hoverRoofPoint!==-1){hoverRoofPoint=-1;draw();}};
   viewport.onpointerdown=event => {
     if (!inImage(event)||mapControl(event.target)) return;
     if (event.button!==0 || pointers.size>=2 || (pointers.size && event.pointerType!=='touch')) return;
     const {pointerId:id,clientX:x,clientY:y} = event;
-    if(!roofPicking&&!pointers.size){const hit=roofControlAt(event);if(hit>=0){roofDrag={id,index:hit};viewport.classList.add('map-control-drag');viewport.setPointerCapture?.(id);event.preventDefault();return}}
+    if(!roofPicking&&!pointers.size){const hit=roofControlAt(event);if(hit>=0){window.dispatchEvent(new CustomEvent('site-roof-control-start'));selectedRoofPoint=hit;const point=solarLayout.controlPoints[hit],at=pointerCoordinate(event);roofDrag={id,index:hit,offset:[point[0]-at[0],point[1]-at[1]]};draw();viewport.classList.add('map-control-drag');viewport.setPointerCapture?.(id);event.preventDefault();return}}
     pointers.set(id,{x,y});
     viewport.setPointerCapture?.(id);
     if (pointers.size===1) {
@@ -602,8 +612,8 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   };
   viewport.onpointermove=event => {
     if(!inImage(event)){cancelMapGesture();return;}
-    if(event.pointerType==='mouse'&&event.buttons===0){cancelMapGesture();viewport.classList.toggle('map-control-hover',roofControlAt(event)>=0);return;}
-    if(roofDrag?.id===event.pointerId){window.dispatchEvent(new CustomEvent('site-roof-control-move',{detail:{index:roofDrag.index,point:pointerCoordinate(event),final:false}}));return}
+    if(event.pointerType==='mouse'&&event.buttons===0){cancelMapGesture();const hit=roofControlAt(event);viewport.classList.toggle('map-control-hover',hit>=0);if(hit!==hoverRoofPoint){hoverRoofPoint=hit;draw();}return;}
+    if(roofDrag?.id===event.pointerId){window.dispatchEvent(new CustomEvent('site-roof-control-move',{detail:{index:roofDrag.index,point:pointerCoordinate(event).map((v,i)=>v+roofDrag.offset[i]),final:false}}));return}
     if (!pointers.has(event.pointerId)) return;
     pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
     if (pinch) {
@@ -632,7 +642,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     return tapped;
   }
   viewport.onpointerup=event => {
-    if(roofDrag?.id===event.pointerId){const drag=roofDrag;roofDrag=null;viewport.classList.remove('map-control-drag');if(inImage(event))window.dispatchEvent(new CustomEvent('site-roof-control-move',{detail:{index:drag.index,point:pointerCoordinate(event),final:true}}));return}
+    if(roofDrag?.id===event.pointerId){const drag=roofDrag;roofDrag=null;viewport.classList.remove('map-control-drag');if(inImage(event))window.dispatchEvent(new CustomEvent('site-roof-control-move',{detail:{index:drag.index,point:pointerCoordinate(event).map((v,i)=>v+drag.offset[i]),final:true}}));return}
     const tapped=finishPointer(event,true);
     if(tapped&&roofPicking&&crosshairMode)return;
     if(tapped&&roofPicking){const box=viewport.getBoundingClientRect(),size=256*2**zoom,x=event.clientX-box.left-viewport.clientLeft,y=event.clientY-box.top-viewport.clientTop;window.dispatchEvent(new CustomEvent('site-map-point',{detail:projectedFromWorld([center[0]+(x-viewport.clientWidth/2)/size,center[1]+(y-viewport.clientHeight/2)/size])}));return;}
