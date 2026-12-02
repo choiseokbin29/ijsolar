@@ -71,6 +71,8 @@ function worldFromGeographic(lon,lat) {
 export function projectedFromWorld(point){const lon=point[0]*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*point[1])))/degrees;let x=1000000,y=2000000;for(let i=0;i<8;i++){const g=geographic([x,y]),gx=geographic([x+1,y]),gy=geographic([x,y+1]),a=gx[0]-g[0],b=gy[0]-g[0],c=gx[1]-g[1],d=gy[1]-g[1],det=a*d-b*c,dx=lon-g[0],dy=lat-g[1];x+=(dx*d-b*dy)/det;y+=(a*dy-dx*c)/det;}return [x,y];}
 export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,status,zoomIn,zoomOut,fit,locate,target,gpsStatus,precision,precisionStatus,colors}) {
   const tilesLayer = viewport.querySelector('.background-tiles');
+  viewport.style.setProperty('--precise-point-cursor',"url(\"data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'32'%20height%3D'32'%3E%3Cpath%20d%3D'M16%202V12M16%2020V30M2%2016H12M20%2016H30'%20stroke%3D'white'%20stroke-width%3D'3'%2F%3E%3Cpath%20d%3D'M16%202V12M16%2020V30M2%2016H12M20%2016H30'%20stroke%3D'%23132637'%20stroke-width%3D'1'%2F%3E%3Ccircle%20cx%3D'16'%20cy%3D'16'%20r%3D'1'%20fill%3D'%23e83143'%20stroke%3D'white'%20stroke-width%3D'.5'%2F%3E%3C%2Fsvg%3E\") 16 16, crosshair");
+  const cursorStyle=document.createElement('style');cursorStyle.textContent="#baseMapViewport.map-point-picking,#baseMapViewport.map-point-picking:active,#baseMapViewport.roof-picking,#baseMapViewport.roof-picking:active,#baseMapViewport.map-control-hover,#baseMapViewport.map-control-drag,#baseMapViewport.map-control-drag:active{cursor:var(--precise-point-cursor)!important}";document.head.append(cursorStyle);
   const boundary = viewport.querySelector('svg');
   const gpsLayer = viewport.querySelector('.gps-overlay');
   let watchId = null, gps, gpsSession = 0;
@@ -132,7 +134,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   }
 
   let buildingLines=true;window.addEventListener('site-boundary-visibility',({detail})=>{outlines.checked=detail.land;buildingLines=detail.building;draw();});
-  let solarLayout={panels:[],buildings:[],mode:'off'},roofPicking=false,crosshairMode=false;window.addEventListener('site-roof-picking',({detail})=>{roofPicking=typeof detail==='object'?detail.on:detail;crosshairMode=!!detail?.crosshair;emitCursor();});
+  let solarLayout={panels:[],buildings:[],mode:'off'},roofPicking=false,crosshairMode=false;window.addEventListener('site-roof-picking',({detail})=>{roofPicking=typeof detail==='object'?detail.on:detail;crosshairMode=!!detail?.crosshair;viewport.classList.toggle('map-point-picking',!!roofPicking);emitCursor();});
   function emitCursor(){if(features.length)window.dispatchEvent(new CustomEvent('site-map-cursor',{detail:projectedFromWorld(center)}));}
   window.addEventListener('site-map-manual-fit',()=>fitFeatures());window.addEventListener('site-map-center-request',emitCursor);window.addEventListener('site-map-center',({detail})=>{center=world(detail);draw();});window.addEventListener('site-map-nudge',({detail})=>{if(!features.length)return;const p=projectedFromWorld(center);center=world([p[0]+detail[0],p[1]+detail[1]]);draw();});
   window.addEventListener('solar-layout',({detail})=>{solarLayout=detail;draw();});
@@ -558,7 +560,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   // A gesture belongs only to the image surface where it started.
   const inImage=event=>{const b=viewport.getBoundingClientRect();return event.clientX>=b.left&&event.clientX<=b.right&&event.clientY>=b.top&&event.clientY<=b.bottom};
   const mapControl=target=>!!target.closest?.('button,input,select,textarea,label,summary,a,#baseMapControls,#mapOptions');
-  function cancelMapGesture(){roofDrag=null;pan=null;pinch=null;for(const id of pointers.keys())if(viewport.hasPointerCapture?.(id))viewport.releasePointerCapture(id);pointers.clear();}
+  function cancelMapGesture(){viewport.classList.remove('map-control-drag');roofDrag=null;pan=null;pinch=null;for(const id of pointers.keys())if(viewport.hasPointerCapture?.(id))viewport.releasePointerCapture(id);pointers.clear();}
   viewport.tabIndex=0;
   viewport.setAttribute('aria-label','설계 지도. 드래그로 이동, 휠 또는 더하기 빼기 키로 확대 축소, 방향키로 이동');
   viewport.addEventListener('wheel',event=>{
@@ -581,11 +583,13 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   window.addEventListener('scroll',cancelMapGesture,{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelMapGesture()});
 
+  function roofControlAt(event){if(solarLayout.editableRoof===false||solarLayout.mode!=='roof'||!buildingLines||mapControl(event.target))return -1;const box=viewport.getBoundingClientRect(),size=256*2**zoom,proj=pixelProjection(size,center[0]*size-viewport.clientWidth/2,center[1]*size-viewport.clientHeight/2);return (solarLayout.controlPoints||[]).findIndex(p=>{const q=proj(world(p));return Math.hypot(q[0]-(event.clientX-box.left-viewport.clientLeft),q[1]-(event.clientY-box.top-viewport.clientTop))<22})}
+  viewport.onpointerleave=()=>viewport.classList.remove('map-control-hover');
   viewport.onpointerdown=event => {
     if (!inImage(event)||mapControl(event.target)) return;
     if (event.button!==0 || pointers.size>=2 || (pointers.size && event.pointerType!=='touch')) return;
     const {pointerId:id,clientX:x,clientY:y} = event;
-    if(!roofPicking&&solarLayout.editableRoof!==false&&solarLayout.mode==='roof'&&buildingLines&&!pointers.size){const box=viewport.getBoundingClientRect(),size=256*2**zoom,proj=pixelProjection(size,center[0]*size-viewport.clientWidth/2,center[1]*size-viewport.clientHeight/2);const hit=(solarLayout.controlPoints||[]).findIndex(p=>{const q=proj(world(p));return Math.hypot(q[0]-(x-box.left-viewport.clientLeft),q[1]-(y-box.top-viewport.clientTop))<22});if(hit>=0){roofDrag={id,index:hit};viewport.setPointerCapture?.(id);event.preventDefault();return}}
+    if(!roofPicking&&!pointers.size){const hit=roofControlAt(event);if(hit>=0){roofDrag={id,index:hit};viewport.classList.add('map-control-drag');viewport.setPointerCapture?.(id);event.preventDefault();return}}
     pointers.set(id,{x,y});
     viewport.setPointerCapture?.(id);
     if (pointers.size===1) {
@@ -598,7 +602,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   };
   viewport.onpointermove=event => {
     if(!inImage(event)){cancelMapGesture();return;}
-    if(event.pointerType==='mouse'&&event.buttons===0){cancelMapGesture();return;}
+    if(event.pointerType==='mouse'&&event.buttons===0){cancelMapGesture();viewport.classList.toggle('map-control-hover',roofControlAt(event)>=0);return;}
     if(roofDrag?.id===event.pointerId){window.dispatchEvent(new CustomEvent('site-roof-control-move',{detail:{index:roofDrag.index,point:pointerCoordinate(event),final:false}}));return}
     if (!pointers.has(event.pointerId)) return;
     pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
@@ -628,7 +632,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     return tapped;
   }
   viewport.onpointerup=event => {
-    if(roofDrag?.id===event.pointerId){const drag=roofDrag;roofDrag=null;if(inImage(event))window.dispatchEvent(new CustomEvent('site-roof-control-move',{detail:{index:drag.index,point:pointerCoordinate(event),final:true}}));return}
+    if(roofDrag?.id===event.pointerId){const drag=roofDrag;roofDrag=null;viewport.classList.remove('map-control-drag');if(inImage(event))window.dispatchEvent(new CustomEvent('site-roof-control-move',{detail:{index:drag.index,point:pointerCoordinate(event),final:true}}));return}
     const tapped=finishPointer(event,true);
     if(tapped&&roofPicking&&crosshairMode)return;
     if(tapped&&roofPicking){const box=viewport.getBoundingClientRect(),size=256*2**zoom,x=event.clientX-box.left-viewport.clientLeft,y=event.clientY-box.top-viewport.clientTop;window.dispatchEvent(new CustomEvent('site-map-point',{detail:projectedFromWorld([center[0]+(x-viewport.clientWidth/2)/size,center[1]+(y-viewport.clientHeight/2)/size])}));return;}
@@ -655,7 +659,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     draw();
   };
   viewport.onpointercancel=viewport.onlostpointercapture=event => {
-    if(roofDrag?.id===event.pointerId)roofDrag=null;
+    if(roofDrag?.id===event.pointerId){roofDrag=null;viewport.classList.remove('map-control-drag');}
     finishPointer(event,false);
   };
   if (typeof ResizeObserver==='function') new ResizeObserver(draw).observe(viewport);
