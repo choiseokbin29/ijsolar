@@ -30,8 +30,9 @@ export function showProposal(output,links,address){
  clearProposal(links);const fileName=String(address||'태양광').replace(/[\\/:*?"<>|]/g,'_');
  const link=(blob,title,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);urls.push(a.href);a.download=name;a.textContent=title;a.style.cssText='display:block;background:#145c4a;color:white;padding:15px;border-radius:8px;text-align:center;margin:10px 0;font-weight:bold';links.append(a);return a;};
  const pdf=link(output.pdf,'전체 고객 제안서 PDF 다운로드',fileName+'_고객제안서.pdf');pdf.id='proposalPdfDownload';
- link(output.zip,'전 페이지 이미지·CAD·행정서류 참고자료 ZIP',fileName+'_제안서_행정참고자료.zip').id='proposalPackageDownload';
+ const archive=link(output.zip,'고객 제안서 전체 압축파일 ZIP 다운로드',fileName+'_제안서_행정참고자료.zip');archive.id='proposalPackageDownload';
  const title=document.createElement('h3');title.textContent=`출력 미리보기 · 전체 ${output.pages.length}쪽`;links.append(title);
  const grid=document.createElement('div');grid.id='proposalPagePreviews';grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px';
  output.pages.forEach((page,i)=>{const card=document.createElement('figure');card.style.margin='0';const a=document.createElement('a');a.href=page.dataUrl;a.download=`page-${String(i+1).padStart(2,'0')}.jpg`;const img=new Image();img.src=page.dataUrl;img.alt=`${i+1}쪽 · ${page.title}`;img.loading='lazy';img.style.cssText='width:100%;border:1px solid #b9d2c5';a.append(img);const caption=document.createElement('figcaption');caption.textContent=`${i+1}쪽 · ${page.title} (누르면 이미지 저장)`;card.append(a,caption);grid.append(card);});links.append(grid);
+ archive.click();
 }
