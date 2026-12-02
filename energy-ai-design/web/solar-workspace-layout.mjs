@@ -1,3 +1,4 @@
+import {installSvgNavigation,workspaceControl} from './viewport-navigation.mjs';
 // Reflow the existing solar design controls and views into a compact, persistent workbench.
 // Existing design controls, calculations, and view nodes remain the same.
 const start = () => {
@@ -195,6 +196,14 @@ const start = () => {
       }
       if (on) window.dispatchEvent(new Event('resize'));
     });
+    target.addEventListener('dblclick',event=>{
+      if(workspaceControl(event.target))return;
+      event.preventDefault();event.stopPropagation();
+      window.dispatchEvent(new Event('workspace-surface-doubleclick'));
+      button.click();
+      window.dispatchEvent(new Event('resize'));
+    },true);
+    target.dataset.gestureHelp='더블클릭: 확대·복귀 / 휠: 커서 중심 확대·축소';
     heading.append(button);
   }
 
@@ -209,11 +218,7 @@ const start = () => {
     window.dispatchEvent(new Event('resize'));
   };
   document.addEventListener('keydown', event => { if (event.key === 'Escape') closeFocus(); });
-  document.addEventListener('click', event => {
-    if (!document.body.classList.contains('solar-focus-active')) return;
-    const focused = focusTargets.find(pane => pane.classList.contains('solar-focus'));
-    if (focused && !focused.contains(event.target)) closeFocus();
-  });
+  installSvgNavigation(roofPane);installSvgNavigation(stage);
   return true;
 };
 
