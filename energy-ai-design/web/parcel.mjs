@@ -88,6 +88,7 @@ export async function resolveSite(value) {
   const response=await request('address',{address:query,crs:'EPSG:5179'});
   const xy=point(response);
   if(!xy)throw Error('주소를 찾지 못했습니다. 시·군과 도로명 또는 읍·면·동·리와 번호를 함께 입력하세요.');
+  if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('site-address-progress',{detail:{query,address:response?.refined?.text||query,coordinates:xy}}));
   const result=await request('data',{geomFilter:`POINT(${xy.join(' ')})`});
   const requested=lot(query);
   const matches=(result?.result?.featureCollection?.features||[]).filter(f=>{
