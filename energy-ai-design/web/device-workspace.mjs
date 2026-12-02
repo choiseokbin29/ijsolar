@@ -30,6 +30,23 @@ body main{padding:12px 10px}
 }
 }
 `;
+style.textContent+=`
+/* Keep placement controls compact so the aerial map stays in view. */
+#parcelBaseMap #placementDock .design-toolbar{display:flex!important;flex-wrap:wrap;gap:3px!important;margin-bottom:3px!important}
+#parcelBaseMap #placementDock .design-toolbar>button{flex:1 1 100px!important;min-height:30px!important;padding:3px 5px!important;font-size:13px!important;line-height:1.2!important}
+#parcelBaseMap #placementDock .design-toolbar>label{flex:1 1 170px!important;margin:0!important;font-size:12px!important}
+#parcelBaseMap #placementDock .design-toolbar select{min-height:28px!important;padding:2px 4px!important;font-size:13px!important}
+#parcelBaseMap .device-workspace-bar{margin:2px 0!important;gap:4px!important}
+#parcelBaseMap .device-workspace-bar button{min-height:28px!important;padding:3px 6px!important;font-size:12px!important}
+#parcelBaseMap .device-workspace-bar span{font-size:12px!important}
+#placementDock #placementSettings{margin:3px 0!important;padding:3px 5px!important}
+#placementDock #placementSettings>summary{font-size:12px!important;line-height:1.3;margin:0!important}
+#placementDock .placement-fields{gap:3px!important;padding-top:4px}
+#placementDock .placement-fields input[type=number]{min-height:28px!important;padding:2px 4px!important;font-size:13px!important;width:64px!important}
+#placementDock #buildingList{margin:3px 0!important;max-height:36px!important}
+#placementDock #buildingList button{min-height:28px!important;padding:3px 5px!important;line-height:1.2!important}
+#placementDock #apiDimensions,#placementDock #pvStats,#placementDock #stepStatus{margin:2px 0!important;font-size:12px!important;line-height:1.2!important}
+`;
 document.head.append(style);
 const panel=document.getElementById('parcelBaseMap');
 if(panel){
@@ -48,4 +65,4 @@ if(panel){
 
 // Keep the map available on narrow screens without hiding any editable parameter.
 const dock=document.getElementById('placementDock'),fields=dock?.querySelector('.placement-fields');
-if(fields){const settings=document.createElement('details'),summary=document.createElement('summary');settings.id='placementSettings';settings.append(summary);fields.before(settings);settings.append(fields);const phone=matchMedia('(max-width:700px)'),update=()=>{const v=id=>document.getElementById(id)?.value||'—';summary.textContent='패널 '+v('pvWidth')+'×'+v('pvLength')+'mm · '+v('pvWatts')+'W · '+v('pvTilt')+'° · 이격 '+v('pvSetback')+'m  (규격·각도 수정)';};settings.open=!phone.matches;phone.addEventListener('change',()=>{settings.open=!phone.matches;});dock.addEventListener('input',update);dock.addEventListener('change',update);window.addEventListener('solar-layout',update);document.getElementById('applyAngle')?.addEventListener('click',()=>{settings.open=true;},true);update();}
+if(fields){const settings=document.createElement('details'),summary=document.createElement('summary');settings.id='placementSettings';settings.append(summary);fields.before(settings);settings.append(fields);const phone=matchMedia('(max-width:700px)'),update=()=>{const v=id=>document.getElementById(id)?.value||'—';summary.textContent='패널 '+v('pvWidth')+'×'+v('pvLength')+'mm · '+v('pvWatts')+'W · '+v('pvTilt')+'° · 이격 '+v('pvSetback')+'m  (규격·각도 수정)';};settings.open=false;dock.addEventListener('input',update);dock.addEventListener('change',update);window.addEventListener('solar-layout',update);document.getElementById('applyAngle')?.addEventListener('click',()=>{settings.open=true;},true);update();}
