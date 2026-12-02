@@ -88,9 +88,9 @@ const start = () => {
   const style = document.createElement('style');
   style.textContent = `
 @media screen {
-  #solarWorkbench{display:grid;grid-template-columns:minmax(230px,270px) repeat(3,minmax(0,1fr));grid-template-areas:"controls map roof structure" "controls output output output";grid-template-rows:minmax(650px,72svh) auto;gap:8px 10px;align-items:stretch;width:100%;min-width:0;margin:6px 0 16px}
+  #solarWorkbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,180px) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"map controls roof structure" "output output output output";grid-template-rows:minmax(650px,72svh) auto;gap:8px 10px;align-items:stretch;width:100%;min-width:0;margin:6px 0 16px}
   main>.studio-nav{display:flex!important;flex-direction:row;flex-wrap:nowrap;gap:6px;margin:4px 0 8px;padding:6px;background:#123e35;border-radius:8px;overflow-x:auto;scrollbar-width:thin}
-  main>.studio-nav button{flex:1 0 max-content;min-width:130px;min-height:36px;padding:6px 10px;border:1px solid #c8d9d1;border-radius:7px;background:#fff;color:#123e35;text-align:center;font-size:13px;line-height:1.2;white-space:nowrap}
+  main>.studio-nav button{flex:1 0 max-content;min-width:80px;min-height:28px;padding:3px 6px;border:1px solid #c8d9d1;border-radius:7px;background:#fff;color:#123e35;text-align:center;font-size:13px;line-height:1.2;white-space:nowrap}
   #workspaceTabs{display:flex!important;flex-wrap:nowrap;gap:6px;margin:4px 0;padding:0}
   #workspaceTabs button,#workspaceTabs a{min-height:34px;padding:5px 10px;font-size:13px}
   #structurePlanner{display:contents!important}
@@ -139,7 +139,7 @@ const start = () => {
 @media(max-width:1199px){
   main>.studio-nav{flex-wrap:wrap}
   main>.studio-nav button{flex:1 1 150px}
-  #solarWorkbench{grid-template-columns:minmax(230px,300px) minmax(0,1fr);grid-template-areas:"controls map" "controls roof" "controls structure" "output output";grid-template-rows:minmax(300px,38svh) minmax(300px,38svh) minmax(440px,60svh) auto;gap:7px}
+  #solarWorkbench{grid-template-columns:minmax(0,1fr) minmax(150px,180px);grid-template-areas:"map controls" "roof controls" "structure controls" "output output";grid-template-rows:minmax(300px,38svh) minmax(300px,38svh) minmax(440px,60svh) auto;gap:7px}
   #structurePlanner>.studio-properties{max-height:calc(100svh - 10px);top:5px}
   #parcelBaseMap{max-height:38svh}
   #parcelBaseMap #baseMapViewport{height:clamp(220px,31svh,360px)!important;min-height:220px}
@@ -149,12 +149,13 @@ const start = () => {
 }
 @media(max-width:700px){
   #solarWorkbench{display:flex;flex-direction:column;gap:7px}
+  #parcelBaseMap{order:0}#solarWorkbench>.workbench-roof-pane{order:2}#structurePlanner>.studio-stage{order:3}#solarWorkbench>.workbench-output{order:4}
   #solarWorkbench>.workbench-output{flex-wrap:wrap}
   #solarWorkbench .workbench-output-values{flex:1 1 100%;flex-direction:column;align-items:flex-start}
   main>.studio-nav{position:relative;top:auto;flex-wrap:wrap;max-height:none}
-  main>.studio-nav button{flex:1 1 30%;min-width:105px;font-size:12px}
+  main>.studio-nav button{flex:1 1 30%;min-width:75px;font-size:12px}
   #workspaceTabs{flex-wrap:wrap}
-  #structurePlanner>.studio-properties{order:-1;position:relative;top:auto;max-height:44svh;width:100%;z-index:2}
+  #structurePlanner>.studio-properties{order:1;position:relative;top:auto;max-height:44svh;width:100%;z-index:2}
   #parcelBaseMap,#roofSurfaceDesign,#roofObstacleTools,#structurePlanner>.studio-stage,#solarWorkbench>.workbench-roof-pane{width:100%;max-width:100%}
   #parcelBaseMap #baseMapViewport{height:clamp(180px,27svh,260px)!important;min-height:180px}
   #solarWorkbench>.workbench-roof-pane{max-height:42svh}
@@ -168,7 +169,28 @@ const start = () => {
   body.solar-focus-active #structurePlanner>.studio-stage.solar-focus .workbench-structure-views{display:block}
 }
 `;
+  style.textContent+=`
+  @media screen {
+  #solarWorkbench #structurePlanner>.studio-properties{padding:5px;max-height:72svh;position:relative;top:0;align-self:stretch}
+  #solarWorkbench .studio-properties #shadowLayoutWorkshop{padding:5px;margin:0 0 4px;border-width:1px}
+  #solarWorkbench .studio-properties #shadowLayoutWorkshop h3{font-size:12px;margin:2px 0 5px;line-height:1.2}
+  #solarWorkbench .studio-properties :is(.sl-fields,.struct-fields){gap:4px;padding:3px}
+  #solarWorkbench .studio-properties label{font-size:11px!important;gap:2px!important;margin:0!important;min-width:0;flex-basis:100%}
+  #solarWorkbench .studio-properties :is(select,input:not([type=checkbox])){box-sizing:border-box;min-height:26px!important;height:26px;font-size:12px!important;padding:2px 4px!important;max-width:100%;min-width:0}
+  #solarWorkbench .studio-properties button{min-height:26px!important;font-size:11px!important;padding:3px 5px!important;line-height:1.15}
+  #solarWorkbench .studio-properties p{font-size:11px;line-height:1.25;margin:4px 0}
+  #solarWorkbench .studio-properties details{padding:4px;margin:3px 0}#solarWorkbench .studio-properties summary{font-size:11px}
+  #solarWorkbench .workbench-pane-title,#parcelBaseMap>summary{font-size:12px!important;line-height:1.2}
+  #solarWorkbench :is(.struct-actions,.roof-actions){gap:3px;padding:3px!important}
+  #solarWorkbench .studio-stage button{min-height:26px!important;padding:3px 5px!important;font-size:11px!important}
+  #solarWorkbench .workbench-focus-button{min-height:24px!important;padding:2px 5px!important;font-size:11px!important}
+  }
+  @media(max-width:700px){#solarWorkbench #structurePlanner>.studio-properties{max-height:38svh}}
+  `;
   document.head.append(style);
+  const compactSettings=()=>{const root=document.getElementById('shadowLayoutWorkshop');if(!root||root.querySelector('.layout-help'))return !!root;const details=document.createElement('details');details.className='layout-help';details.innerHTML='<summary>배치 기준 설명</summary>';for(const p of [...root.children].filter(n=>n.tagName==='P'&&!n.id&&!n.hasAttribute('role')))details.append(p);root.append(details);return true;};
+  if(!compactSettings()){const observer=new MutationObserver(()=>{if(compactSettings())observer.disconnect();});observer.observe(planner,{childList:true,subtree:true});}
+
 
   const focusTargets = [map, roofPane, stage];
   for (const target of focusTargets) {
