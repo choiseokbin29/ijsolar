@@ -297,3 +297,5 @@ get('obstacleAccept').onclick=()=>{const roof=roofs[active],chosen=checkedObstac
 get('obstacleReject').onclick=()=>{const roof=roofs[active],chosen=checkedObstacles();if(!roof||!chosen.size)return;roof.obstacles=roof.obstacles.filter((_,i)=>!chosen.has(i));obstacleChanged('선택 후보 제거·해제');};
 get('ridgeApply').onclick=()=>{const roof=roofs[active],width=Number(get('ridgeClearance').value);if(!roof||roof.type!=='gable'||!Number.isFinite(width)||width<0||width>10){get('obstacleStatus').textContent='용마루 폭은 0~10m입니다.';return;}roof.ridgeClearance=width;obstacleChanged('용마루 전체 폭 '+f(width)+'m 적용');};
 window.addEventListener('solar-layout',refreshObstacles);refreshObstacles();
+
+window.addEventListener('solar-project-restore',({detail})=>{try{const result=restoreProject(detail?.project);window.dispatchEvent(new CustomEvent('solar-project-restore-result',{detail:{ok:true,verified:result.verified,address:detail.project?.data?.roadAddress||detail.project?.data?.parcelAddress||detail.project?.fields?.query||''}}));}catch(error){window.dispatchEvent(new CustomEvent('solar-project-restore-result',{detail:{ok:false,message:error.message}}));}});

@@ -567,7 +567,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     const box=viewport.getBoundingClientRect(),x=event.clientX-box.left-viewport.clientLeft-viewport.clientWidth/2,y=event.clientY-box.top-viewport.clientTop-viewport.clientHeight/2;
     const size=256*2**zoom,anchor=[center[0]+x/size,center[1]+y/size];
     const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?viewport.clientHeight:1);
-    zoom=clampZoom(zoom-Math.max(-1,Math.min(1,delta*0.003)));
+    zoom=clampZoom(zoom-Math.max(-1,Math.min(1,delta*0.005)));
     const nextSize=256*2**zoom;center=[anchor[0]-x/nextSize,anchor[1]-y/nextSize];draw();
   },{passive:false});
   viewport.addEventListener('keydown',event=>{
