@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readScenarioFile,scenarioMetadata} from '../web/scenario-file.mjs';
+import {makeZip} from '../web/solar-five-models/download-bundle.mjs';
+const project={schema:'energy-project/1',fields:{pvSetback:'.3'},roofs:[{source:'photo-auto',confirmed:true,points:[[0,0],[20,0],[20,10]],scenarioBaseline:{points:[[0,0],[18,0],[18,10]]},measurement:{first_edge_m:20}}]};
+const json=new Blob([JSON.stringify(project)]),zip=await makeZip([{name:'customer_proposal.pdf',blob:new Blob(['pdf'])},{name:'project.json',blob:json}]);
+assert.deepEqual(await readScenarioFile(json),project);assert.deepEqual(await readScenarioFile(zip),project);
+const meta=scenarioMetadata(project);assert.equal(meta.setback_m,.3);assert.equal(meta.survey_input_present,true);assert.deepEqual(meta.roofs[0].scenarioBaseline,project.roofs[0].scenarioBaseline);
+await assert.rejects(readScenarioFile(await makeZip([{name:'other.json',blob:json}])),/project.json/);
+await assert.rejects(readScenarioFile(new Blob([new Uint8Array([80,75,1,2])])),/ZIP/);
+const broken=new Uint8Array(await zip.arrayBuffer());const data=new TextEncoder().encode(JSON.stringify(project));let at=-1;for(let i=0;i<broken.length-data.length;i++)if(data.every((v,j)=>broken[i+j]===v)){at=i;break;}assert(at>=0);broken[at+10]^=1;await assert.rejects(readScenarioFile(new Blob([broken])),/검증/);
+console.log('PASS ZIP/JSON restore, missing project, truncated ZIP, CRC corruption and scenario metadata');
