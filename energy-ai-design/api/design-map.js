@@ -8,20 +8,18 @@ export default async function handler(req,res){
  async function call(path,params,building=false){
   const u=new URL('https://api.vworld.kr/req/'+path);
   u.search=new URLSearchParams({...params,key:building?(process.env.VWORLD_BUILDING_KEY||key):key,domain,format:'json'});
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<2;attempt++){
    let r;
-   try{r=await fetch(u,{signal:AbortSignal.timeout(7000)});}catch{
-    if(attempt===2)throw Error('브이월드 서버 연결이 지연되고 있습니다. 잠시 후 다시 검색하세요.');
-    await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
-    continue;
+   try{r=await fetch(u,{signal:AbortSignal.timeout(10000)});}catch{
+    throw Error('브이월드 서버 연결이 지연되고 있습니다. 잠시 후 다시 검색하세요.');
    }
    if(r.ok){
     const d=await r.json();
     if(d.response?.status==='ERROR')throw Error(d.response.error?.text||d.response.error?.code||'브이월드 조회 실패');
     return d.response;
    }
-   if(![502,503,504].includes(r.status)||attempt===2)throw Error(r.status===502||r.status===503||r.status===504?'브이월드 서버가 일시적으로 응답하지 않습니다. 잠시 후 다시 검색하세요.':'브이월드 응답 오류 '+r.status);
-   await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
+   if(![502,503,504].includes(r.status)||attempt===1)throw Error(r.status===502||r.status===503||r.status===504?'브이월드 서버가 일시적으로 응답하지 않습니다. 잠시 후 다시 검색하세요.':'브이월드 응답 오류 '+r.status);
+   await new Promise(resolve=>setTimeout(resolve,350));
   }
  }
  let response;
