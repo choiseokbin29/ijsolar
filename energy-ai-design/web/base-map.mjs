@@ -570,7 +570,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   viewport.setAttribute('aria-label','설계 지도. 드래그로 이동, 휠 또는 더하기 빼기 키로 확대 축소, 방향키로 이동');
   viewport.addEventListener('wheel',event=>{
     if(mapControl(event.target))return;
-    event.preventDefault();cancelMapGesture();
+    event.preventDefault();clearTimeout(mapTapTimer);cancelMapGesture();
     const box=viewport.getBoundingClientRect(),x=event.clientX-box.left-viewport.clientLeft-viewport.clientWidth/2,y=event.clientY-box.top-viewport.clientTop-viewport.clientHeight/2;
     const size=256*2**zoom,anchor=[center[0]+x/size,center[1]+y/size];
     const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?viewport.clientHeight:1);
@@ -597,6 +597,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   }
   viewport.onpointerleave=()=>{viewport.classList.remove('map-control-hover');if(hoverRoofPoint!==-1){hoverRoofPoint=-1;draw();}};
   viewport.onpointerdown=event => {
+    clearTimeout(mapTapTimer);
     if (!inImage(event)||mapControl(event.target)) return;
     if (event.button!==0 || pointers.size>=2 || (pointers.size && event.pointerType!=='touch')) return;
     const {pointerId:id,clientX:x,clientY:y} = event;
@@ -642,9 +643,16 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     pan=null;
     return tapped;
   }
+  let mapTapTimer;
+  window.addEventListener('workspace-surface-doubleclick',()=>clearTimeout(mapTapTimer));
   viewport.onpointerup=event => {
     if(roofDrag?.id===event.pointerId){const drag=roofDrag;roofDrag=null;viewport.classList.remove('map-control-drag');if(inImage(event))window.dispatchEvent(new CustomEvent('site-roof-control-move',{detail:{index:drag.index,point:pointerCoordinate(event).map((v,i)=>v+drag.offset[i]),final:true}}));return}
     const tapped=finishPointer(event,true);
+    if(!tapped)return;clearTimeout(mapTapTimer);
+    const tapEvent={clientX:event.clientX,clientY:event.clientY};mapTapTimer=setTimeout(()=>handleMapTap(tapEvent),450);
+  };
+  function handleMapTap(event){
+    const tapped=true;
     if(tapped&&roofPicking&&crosshairMode)return;
     if(tapped&&roofPicking){const box=viewport.getBoundingClientRect(),size=256*2**zoom,x=event.clientX-box.left-viewport.clientLeft,y=event.clientY-box.top-viewport.clientTop;window.dispatchEvent(new CustomEvent('site-map-point',{detail:projectedFromWorld([center[0]+(x-viewport.clientWidth/2)/size,center[1]+(y-viewport.clientHeight/2)/size])}));return;}
     if(tapped&&buildingLines){
@@ -668,7 +676,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     });
     describeGps();
     draw();
-  };
+  }
   viewport.onpointercancel=viewport.onlostpointercapture=event => {
     if(roofDrag?.id===event.pointerId){roofDrag=null;viewport.classList.remove('map-control-drag');}
     finishPointer(event,false);
@@ -676,6 +684,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   if (typeof ResizeObserver==='function') new ResizeObserver(draw).observe(viewport);
 
   function update(data, grid = [], boundaryPoints = []) {
+    clearTimeout(mapTapTimer);
     features=[];
     fitted=false;
     target.replaceChildren(new Option('선택 안 함',''));
