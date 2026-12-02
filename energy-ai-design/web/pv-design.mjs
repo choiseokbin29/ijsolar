@@ -63,7 +63,7 @@ const controls=document.createElement('div');controls.id='precisionControls';con
 
 var structureConfig={...defaultStructure};let exclusionDrawing=false,exclusionDraft=[];
 let correctionSession=null,manualSession=null;
-let photoReady=false,photoRequest=0,angleReady=false,placementReady=false;let data=null,layout=null,roofs=[],draft=[],drawing=false,editPoint=-1,active=0,key='',cursor=null,proposalCandidates=[],detectRevision=0,apiFeatures=[],queryRevision=0,hasQueried=false;const f=n=>Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2}),send=(type,detail)=>{if(type==='solar-layout'){decorateCorrection(detail);detail.obstacles=get('pvMode').value==='roof'?obstacleOverlay(roofs[active]):[];detail=publishDesign(detail);layout=detail;}return window.dispatchEvent(new CustomEvent(type,{detail}))},empty=()=>({panels:[],buildings:[],regions:[],mode:get('pvMode').value,kw:0,watts:+get('pvWatts').value,tilt:+get('pvTilt').value});
+let automaticRoofRequest=null;let photoReady=false,photoRequest=0,angleReady=false,placementReady=false;let data=null,layout=null,roofs=[],draft=[],drawing=false,editPoint=-1,active=0,key='',cursor=null,proposalCandidates=[],detectRevision=0,apiFeatures=[],queryRevision=0,hasQueried=false;const f=n=>Number(n).toLocaleString('ko-KR',{maximumFractionDigits:2}),send=(type,detail)=>{if(type==='solar-layout'){decorateCorrection(detail);detail.obstacles=get('pvMode').value==='roof'?obstacleOverlay(roofs[active]):[];detail=publishDesign(detail);layout=detail;}return window.dispatchEvent(new CustomEvent(type,{detail}))},empty=()=>({panels:[],buildings:[],regions:[],mode:get('pvMode').value,kw:0,watts:+get('pvWatts').value,tilt:+get('pvTilt').value});
 const ringsOf=d=>d.features.flatMap(f=>f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates);
 function notice(text){get('pvStats').textContent=text}function save(){if(correctionSession||manualSession)return;try{localStorage.setItem('roof-precision:'+key,JSON.stringify(roofs))}catch{notice('지붕 자동 저장 실패. 저장 공간을 확인하세요.')}}
 function picking(on){drawing=on;controls.hidden=!on;crosshair.hidden=true;get('baseMapViewport').classList.toggle('roof-picking',on);send('site-roof-picking',{on,crosshair:false});}
@@ -113,7 +113,7 @@ window.addEventListener('site-roof-control-start',()=>{if(!correctionSession&&ro
 window.addEventListener('site-roof-control-move',({detail})=>{const r=roofs[active];if(!r||drawing)return;if(r.apiKey&&!correctionSession)return;const copy=structuredClone(r),i=detail.index,p=detail.point;if(i<copy.points.length){const old=copy.points[i];copy.points[i]=p;if(copy.type==='gable'){const j=(i===0||i===3)?0:1;copy.ridge[j]=[copy.ridge[j][0]+(p[0]-old[0])/2,copy.ridge[j][1]+(p[1]-old[1])/2]}}else if(copy.ridge[i-copy.points.length])copy.ridge[i-copy.points.length]=p;else return;try{const faces=roofFaces(copy);if(copy.type==='gable')copy.ridge=[faces[0].points[3],faces[0].points[2]];roofs[active]=copy;if(detail.final){save();editor()}redraw()}catch(error){if(detail.final)notice(error.message)}});
 
 get('photoEdit').onclick=()=>{if(!data){notice('주소를 먼저 검색하세요.');return}photoReady=false;angleReady=false;placementReady=false;get('photoEdit').disabled=true;get('photoEditStatus').textContent='200% 확대 항공 타일을 합성하고 분석 자료를 준비합니다…';redraw();send('site-photo-edit',{revision:++photoRequest})};
-window.addEventListener('site-photo-ready',({detail})=>{if(detail.revision!==photoRequest)return;get('photoEdit').disabled=false;photoReady=!!detail.ok;get('roofDetect').disabled=!photoReady;get('photoEditStatus').textContent=detail.error||'200% 확대 사진 준비 완료 · 2000×1520px. 4점 또는 6점을 고른 뒤 처마선 찾기를 누르세요. 원본 항공영상보다 새로운 세부 정보가 생기는 것은 아닙니다.';get('stepStatus').textContent=photoReady?'처마선 점 개수를 선택하고 처마선 찾기를 누르세요.':'확대 사진 준비를 다시 시도하세요.'});
+window.addEventListener('site-photo-ready',({detail})=>{if(detail.revision!==photoRequest)return;get('photoEdit').disabled=false;photoReady=!!detail.ok;get('roofDetect').disabled=!photoReady;get('photoEditStatus').textContent=detail.error||'200% 확대 사진 준비 완료 · 2000×1520px. 4점 또는 6점을 고른 뒤 처마선 찾기를 누르세요. 원본 항공영상보다 새로운 세부 정보가 생기는 것은 아닙니다.';get('stepStatus').textContent=photoReady?'처마선 점 개수를 선택하고 처마선 찾기를 누르세요.':'확대 사진 준비를 다시 시도하세요.';if(automaticRoofRequest===detail.revision){automaticRoofRequest=null;if(photoReady)startDetection();else get('stepStatus').textContent='사진 준비 실패 · 다시 시도하거나 위성에서 건물선 지정을 사용하세요.'}});
 function applyLayoutAngles(){
  if(correctionSession||manualSession){notice('건물선 보정을 완료한 뒤 각도를 적용하세요.');return false;}
  const tilt=Number(get('pvTilt').value),angle=Number(get('pvAngle').value);
@@ -199,6 +199,25 @@ const compactStyle=document.createElement('style');compactStyle.textContent=`
 @media(max-width:600px){#placementDock .design-toolbar>label{flex-basis:100%}#placementDock .design-toolbar>button{flex-basis:28%;min-height:32px}.placement-fields{gap:4px}.placement-fields label{font-size:12px}.placement-fields input[type=number]{width:65px}#baseMapViewport{height:calc(100dvh - 285px)!important;min-height:270px}#placementDock #buildingList{max-height:62px}#placementDock #pvStats{display:none}}
 `;document.body.append(compactStyle);
 
+// One action prepares the enlarged image and stages image-derived roof candidates.
+const automaticRoof=document.createElement('button');automaticRoof.type='button';automaticRoof.id='automaticRoofScenario';automaticRoof.textContent='처마선 기준 패널 배치';automaticRoof.setAttribute('aria-controls','roofScenarioReview');
+automaticRoof.onclick=()=>{
+ if(!data||!roofs[active]){notice('주소를 검색하고 분석할 건물을 먼저 선택하세요.');return;}
+ if(drawing||manualSession||correctionSession){notice('진행 중인 모서리 편집을 적용하거나 취소한 뒤 실행하세요.');return;}
+ if(get('photoEdit').disabled||get('roofDetect').disabled&&photoReady){notice('사진 분석이 진행 중입니다. 완료 후 다시 시도하세요.');return;}
+ get('pvMode').value='roof';redraw();
+ automaticRoofRequest=photoRequest+1;
+ get('stepStatus').textContent='200% 확대 → 사진 준비·분석 → 처마선 후보 표시 중…';
+ get('photoEdit').click();
+};
+topbar.append(automaticRoof);
+const scenarioReview=document.createElement('details');scenarioReview.id='roofScenarioReview';scenarioReview.open=true;
+scenarioReview.innerHTML='<summary>처마선 후보 확인 · 실측 전 시나리오</summary><p>사진에서 찾은 선을 확인하세요. 모서리를 끌어 수정한 뒤 처마선 확인을 누르세요. 후보가 없으면 위성에서 건물선을 직접 지정하세요.</p>';
+for(const id of ['photoEditStatus','roofDetectStatus','roofCandidates','roofAccept']){get(id).hidden=false;scenarioReview.append(get(id));}
+workDock.append(scenarioReview);
+window.addEventListener('site-photo-ready',({detail})=>{if(detail.revision===photoRequest)scenarioReview.open=true;});
+window.addEventListener('site-roof-proposals',({detail})=>{if(detail.revision===detectRevision)scenarioReview.open=true;});
+window.addEventListener('parcel-plan',()=>{automaticRoofRequest=null;});window.addEventListener('parcel-plan-clear',()=>{automaticRoofRequest=null;});
 const zoom200=document.createElement('button');zoom200.type='button';zoom200.textContent='200% 확대';zoom200.onclick=()=>{send('site-map-zoom200');get('stepStatus').textContent='200% 확대 표시 · 실제 치수와 패널 장수는 유지됩니다.'};
 const reportButton=document.createElement('button');reportButton.type='button';reportButton.textContent='고객 제안서 / PDF';reportButton.onclick=()=>{const status=document.getElementById('proposalDownloadStatus');try{if(!layout?.panels?.length){status.textContent='패널 배치가 없습니다. 위에서 건물을 선택하고 패널 배치를 누르세요.';return}send('solar-layout-report',{layout:structuredClone(layout),options:{...baseOptions(),tilt:layout.structure?.cfg.panelTilt??baseOptions().tilt},project:currentProject(),dimensions:roofs[active]?apiBuildingDimensions(roofs[active]):null,address:data?.roadAddress||data?.parcelAddress||get('query').value,siteInfo:proposalSiteInfo(),installationDimensions:proposalInstallationDimensions()})}catch(e){status.textContent='제안서 준비 실패 · '+e.message}};topbar.append(zoom200);
 const proposalDock=document.createElement('section');proposalDock.id='customerProposalDownload';proposalDock.innerHTML='<h2>고객 제안서 다운로드</h2><p>전체 배치·입체도·부재 치수·접합 상세·물량을 PDF로 저장하고, 전 페이지 이미지와 행정서류 참고 자료 ZIP을 함께 만듭니다.</p><p id="proposalDownloadStatus" role="status" aria-live="polite"></p><button id="customerProposalCancel" type="button" hidden>출력 생성 취소</button><div id="proposalDownloadLinks"></div>';
