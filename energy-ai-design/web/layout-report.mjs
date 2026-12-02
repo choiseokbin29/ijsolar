@@ -1,3 +1,4 @@
+import {scenarioMetadata} from './scenario-file.mjs';
 import {cuttingPlan} from './cutting-plan.mjs';
 import {registrationCover} from './proposal-cover.mjs';
 import {memberSchedule,memberDetailSvg} from './member-details.mjs';
@@ -7,12 +8,13 @@ const n=x=>Number.isFinite(Number(x))?Number(x).toLocaleString('ko-KR',{maximumF
 const p=s=>`<p>${esc(s)}</p>`,h=s=>`<h2>${esc(s)}</h2>`;
 const table=(headers,rows)=>`<table><thead><tr>${headers.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 const chunk=(a,k)=>Array.from({length:Math.ceil(a.length/k)},(_,i)=>a.slice(i*k,(i+1)*k));
-export function layoutReport({address='',layout,options={},dimensions,installationDimensions,image='',siteInfo={},structureViews=null,connections=null,date=new Date().toLocaleDateString('ko-KR')}={}){
+export function layoutReport({address='',layout,project=null,options={},dimensions,installationDimensions,image='',siteInfo={},structureViews=null,connections=null,date=new Date().toLocaleDateString('ko-KR')}={}){
  if(!layout?.panels?.length)throw Error('건물을 선택하고 패널 배치를 먼저 만드세요.');
  const s=layout.structure,cfg=s?.cfg,model=connections?.model||buildConnections(layout),samples=connections?.samples||[],pages=[];
  const add=(title,body)=>pages.push({title,body});
  const summary=layout.mixed?table(['항목','현재 설계값'],[['설치 용량',layout.panels.length+'장 / '+n(layout.kw)+'kW'],['설계 구역',layout.zones.length+'면 · 각 면별 패널 규격·각도는 구역표 참조'],['구조물','기둥 '+s.posts.length+'개 / 전체 부재 '+(s.posts.length+s.members.length)+'개'],['체결 위치',model.joints.length+'곳']]):table(['항목','현재 설계값'],[['설치 용량',`${layout.panels.length}장 × ${n(options.watts||layout.watts)}W = ${n(layout.kw)}kW`],['패널 규격',`${n(options.width*1000)} × ${n(options.length*1000)}mm`],['패널 경사 / 배치 방향',`${n(cfg?.panelTilt??options.tilt)}° / ${n(options.angle)}°`],['가장자리 이격 / 패널 간격',`${n(options.setback*1000)}mm / ${n(options.gap*1000)}mm`],['패널 체결 / 지지 위치',cfg?`${cfg.fasteningMode==='clamp'?'클램프':'볼트'} / ${n(cfg.railOffset*100)}% · ${n((1-cfg.railOffset)*100)}%`:'구조물 미설계']]);
  add('태양광 발전설비 설치 제안서',p('주식회사 자이온솔라 · 대표 조득제')+p('전기공사업 등록번호: 제 경기-06915호')+`<img class="registration-cover" src="${registrationCover}" alt="자이온솔라 전기공사업 등록증">`+p('제안 회사의 등록증입니다. 발전소 인허가 또는 구조 안전 검토 완료를 뜻하지 않습니다.'));
+ const scenario=scenarioMetadata(project);add('실측 전 설치 시나리오',p(scenario.status)+table(['항목','적용 조건'],[['처마선 안쪽 이격',n(scenario.setback_m*100)+'cm'],['실측 길이 입력',scenario.survey_input_present?'일부 입력됨 · 전체 실측 검증 아님':'미입력'],['후속 작업','ZIP·JSON 복원 → 실측 길이 입력 → 재배치 → 새 보고서 출력']])+p(scenario.scope));
  add('현장 위치 · 설치 배치도',(image?`<img src="${esc(image)}" alt="현장 위성사진과 패널 배치">`:p('배경지도 이미지 미수신. 아래 도면은 선택 경계 좌표로 생성합니다.'))+summary+table(['현장 정보','내용'],[['도로명주소',siteInfo.roadAddress||'조회 정보 없음'],['지번주소',siteInfo.parcelAddress||address],['토지 / 선택 건물 외곽 면적',`${n(siteInfo.totalLandArea)}㎡ / ${n(siteInfo.buildingArea)}㎡`],['건물 외곽 가로 / 수평 세로',`${n(dimensions?.width)}m / ${n(dimensions?.depth)}m`]])+p('면적·거리는 공공 좌표 기반 계산값입니다. 실측·대장 확인 전 입력안입니다. 지도·영상 출처: 브이월드.'));
  for(const [key,title] of [['plan','평면 배치 · 기둥과 지지선'],['iso','전체 구조물 입체도'],['front','정면도'],['side','단면도'],['rear','후면도']]){
   const view=structureViews?.views?.[key];if(view)add(title,view+summary+p('현재 선택한 설계의 동일한 부재·패널을 해당 시점으로 표현했습니다. 회색: 기둥, 주황: 베이스, 청록: C형강, 파랑: 패널. 단면도는 전체 구조물을 측면 투영한 작업본입니다.'));
