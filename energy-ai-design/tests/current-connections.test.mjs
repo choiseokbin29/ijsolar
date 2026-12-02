@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {structurePlan} from '../web/structure-plan.mjs';
+import {publishDesign,designSnapshot} from '../web/design-state.mjs';
+import {buildConnections} from '../web/connections.mjs';
+import {currentConnections} from '../web/current-connections.mjs';
+const layout=structurePlan({points:[[0,0],[60,0],[60,35],[0,35]]},{width:1.304,length:2.384,gap:.02,setback:.5,watts:730},{tiers:6,connectorJ2:'angle',fasteningMode:'clamp'});
+const first=publishDesign(layout),start=performance.now(),baseline=buildConnections(first);const baselineMs=performance.now()-start;
+const t=performance.now(),model=currentConnections(designSnapshot());assert.deepEqual(model,baseline);
+for(let i=0;i<3;i++)assert.equal(currentConnections(designSnapshot()),model);
+const sharedMs=performance.now()-t;
+const next=publishDesign({...layout,structure:{...layout.structure,cfg:{...layout.structure.cfg,panelTilt:30}}});
+assert.notEqual(currentConnections(next),model);assert.deepEqual(currentConnections(next),buildConnections(next));
+assert.notEqual(currentConnections(first),model);
+console.log(`PASS large design ${layout.panels.length} panels: independent model ${baselineMs.toFixed(0)}ms; shared model plus 3 snapshot reads and equality check ${sharedMs.toFixed(0)}ms; revision invalidation and stale snapshot isolation`);
