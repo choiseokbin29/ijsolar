@@ -269,7 +269,8 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     const width = detect?2000:1000, height = detect?1520:760;
     let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
     const roofProposal=proposal&&solarLayout.mode==='roof';
-    const frame=obstacles?[obstacles.map(world)]:roofProposal&&solarLayout.regions?.length?solarLayout.regions.map(r=>r.map(world)):features.flatMap(f=>f.polygons.flat());
+    const selectedRoof=detect&&!obstacles&&solarLayout.correction?.points?.length?solarLayout.correction.points:null;
+    const frame=selectedRoof?[selectedRoof.map(world)]:obstacles?[obstacles.map(world)]:roofProposal&&solarLayout.regions?.length?solarLayout.regions.map(r=>r.map(world)):features.flatMap(f=>f.polygons.flat());
     for (const ring of frame) for (const [x,y] of ring) {
       minX=Math.min(minX,x); maxX=Math.max(maxX,x);
       minY=Math.min(minY,y); maxY=Math.max(maxY,y);
@@ -699,7 +700,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   let preparedRoofPhoto=null,photoRevision=0;
   window.addEventListener('parcel-plan',()=>{preparedRoofPhoto=null;photoRevision++});
   window.addEventListener('parcel-plan-clear',()=>{preparedRoofPhoto=null;photoRevision++});
-  window.addEventListener('site-photo-edit',async({detail})=>{const revision=++photoRevision;preparedRoofPhoto=null;try{fitFeatures();changeZoom(1);const result=await reportMaps({detect:true});if(revision!==photoRevision)return;preparedRoofPhoto=result;window.dispatchEvent(new CustomEvent('site-photo-ready',{detail:{revision:detail.revision,ok:true,width:2000,height:1520}}))}catch(error){if(revision!==photoRevision)return;window.dispatchEvent(new CustomEvent('site-photo-ready',{detail:{revision:detail.revision,error:error.message||'확대 사진 합성 실패'}}))}});
+  window.addEventListener('site-photo-edit',async({detail})=>{const revision=++photoRevision;preparedRoofPhoto=null;try{const points=solarLayout.correction?.points;if(points?.length){const ring=points.map(world),xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);center=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];zoom=clampZoom(Math.log2(Math.min(Math.max(100,viewport.clientWidth-80)/(256*Math.max(w,1e-8)),Math.max(100,viewport.clientHeight-80)/(256*Math.max(h,1e-8)))));draw();}else fitFeatures();changeZoom(1);const result=await reportMaps({detect:true});if(revision!==photoRevision)return;preparedRoofPhoto=result;window.dispatchEvent(new CustomEvent('site-photo-ready',{detail:{revision:detail.revision,ok:true,width:2000,height:1520}}))}catch(error){if(revision!==photoRevision)return;window.dispatchEvent(new CustomEvent('site-photo-ready',{detail:{revision:detail.revision,error:error.message||'확대 사진 합성 실패'}}))}});
   window.addEventListener('site-roof-detect',({detail})=>{window.dispatchEvent(new CustomEvent('site-roof-proposals',{detail:{...(preparedRoofPhoto||{error:'확대 사진 편집을 먼저 누르세요.'}),revision:detail.revision}}))});
   window.addEventListener('site-obstacle-detect',async({detail})=>{try{const result=await reportMaps({detect:true,obstacles:detail.points});window.dispatchEvent(new CustomEvent('site-obstacle-result',{detail:{...result,revision:detail.revision}}))}catch(e){window.dispatchEvent(new CustomEvent('site-obstacle-result',{detail:{error:e.message,revision:detail.revision}}))}});
   return {update,reportMaps};
