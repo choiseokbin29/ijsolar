@@ -106,7 +106,7 @@ const focusStyle=document.createElement('style');focusStyle.textContent=`#result
 function startDetection(){if(!photoReady){notice('확대 사진 편집을 먼저 누르세요.');return}if(!data){notice('주소를 먼저 검색하세요.');return}const revision=++detectRevision;get('roofDetectStatus').textContent='항공사진의 색상과 외곽을 분석하고 있습니다…';get('roofDetect').disabled=true;send('site-roof-detect',{revision});}
 function stageProposal(index){const candidate=proposalCandidates[index];if(!candidate)return;angleReady=false;placementReady=false;roofs=roofs.filter(r=>r.confirmed!==false);const points=candidate.points.map(p=>p.slice()),gable=get('roofMethod').value==='gable';const midpoint=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];roofs.push({points,originalPoints:points.map(p=>p.slice()),ridge:gable?[midpoint(points[3],points[0]),midpoint(points[1],points[2])]:[],type:gable?'gable':'flat',tiltA:+get('pvTilt').value,tiltB:+get('pvTilt').value,source:'photo-auto',confirmed:false});active=roofs.length-1;picking(false);editor();redraw();get('roofDetectStatus').textContent='후보 '+(index+1)+'을 빨간 선으로 제안했습니다. 처마 4점은 영상 분석 결과이며 용마루 2점은 중앙 추정입니다. 사진과 다르면 아래 점 수정으로 조정한 뒤 확인하세요.';get('parcelBaseMap').scrollIntoView({block:'start',behavior:'smooth'});}
 get('roofDetect').onclick=startDetection;
-get('roofAccept').onclick=()=>{const r=roofs[active];if(!r)return;if(r.source==='api'){get('roofDetectStatus').textContent='API 건물선은 설계선으로 확정할 수 없습니다. 위성사진에서 실제 처마선을 직접 지정하세요.';return}r.confirmed=true;angleReady=false;placementReady=false;save();editor();redraw();get('roofDetectStatus').textContent='처마선 확인 완료. 패널 배치를 누른 뒤 각도를 조정하세요.'};
+get('roofAccept').onclick=()=>{if(correctionSession){get('correctionApply').click();return;}const r=roofs[active];if(!r)return;if(r.source==='api'){get('roofDetectStatus').textContent='API 임시선은 사진과 대조하고 건물 보정을 적용하세요.';return}r.confirmed=true;save();editor();get('applyLayout').click();get('roofDetectStatus').textContent=layout?.panels?.length?'처마선 확정 · 안쪽 '+f(+get('pvSetback').value*100)+'cm · '+layout.panels.length+'장 / '+f(layout.kw)+'kW · 실측 전 시나리오':'처마선 확정 · 현재 조건의 배치 결과를 확인하세요.'};
 window.addEventListener('site-roof-proposals',({detail})=>{if(detail.revision!==detectRevision)return;get('roofDetect').disabled=false;get('roofCandidates').replaceChildren();proposalCandidates=detail.proposals||[];if(detail.error||!proposalCandidates.length){get('roofDetectStatus').textContent=detail.error||'구분 가능한 처마선 후보를 찾지 못했습니다. 사진 해상도·그림자·지붕 색상에 따라 검출이 어려울 수 있습니다. 외곽을 임의로 만들지는 않습니다.';return}proposalCandidates.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.textContent='처마 후보 '+(i+1);b.onclick=()=>stageProposal(i);get('roofCandidates').append(b)});stageProposal(0)});
 
 window.addEventListener('site-roof-control-start',()=>{if(!correctionSession&&roofs[active]&&!drawing&&!manualSession)get('buildingCorrection')?.click();});
@@ -126,7 +126,8 @@ get('applyAngle').onclick=()=>{if(!data){notice('주소를 검색한 뒤 위성�
 get('applyLayout').onclick=()=>{
  if(correctionSession||manualSession){notice('건물선 보정 적용 후 배치하세요.');return;}
  if(!data){notice('주소를 검색한 뒤 위성사진에서 건물선을 확정하세요.');return}
- if(get('pvMode').value==='roof'&&!roofs.some(r=>r.confirmed!==false)){notice('위성사진에서 실제 건물선을 지정하거나 사진 후보를 선택해 확인하세요.');get('roofTools').scrollIntoView({block:'nearest'});return}
+ if(get('pvMode').value==='roof'&&(!roofs[active]||roofs[active].confirmed===false)){notice('위성사진에서 실제 건물선을 지정하거나 사진 후보를 선택해 확인하세요.');get('roofTools').scrollIntoView({block:'nearest'});return}
+ if(!get('pvSetback').checkValidity()||!Number.isFinite(+get('pvSetback').value)||get('pvSetback').value===''){notice('안쪽 이격을 0 이상 숫자로 입력하세요.');return;}
  placementReady=true;if(!applyLayoutAngles()){placementReady=false;return}
  get('stepStatus').textContent=layout.panels.length?'패널 배치 완료 · '+layout.panels.length+'장. 각도 적용에서 경사·방향을 조정하세요.':'현재 조건에서 패널이 들어가지 않습니다. 규격·이격·방향을 확인하세요.';
 };
@@ -215,6 +216,24 @@ const scenarioReview=document.createElement('details');scenarioReview.id='roofSc
 scenarioReview.innerHTML='<summary>처마선 후보 확인 · 실측 전 시나리오</summary><p>사진에서 찾은 선을 확인하세요. 모서리를 끌어 수정한 뒤 처마선 확인을 누르세요. 후보가 없으면 위성에서 건물선을 직접 지정하세요.</p>';
 for(const id of ['photoEditStatus','roofDetectStatus','roofCandidates','roofAccept']){get(id).hidden=false;scenarioReview.append(get(id));}
 workDock.append(scenarioReview);
+const scenarioSetback=document.createElement('label');scenarioSetback.style.cssText='display:flex;align-items:center;gap:6px;font-size:13px;margin:4px 0';scenarioSetback.textContent='처마선 안쪽 이격 ';
+const scenarioSetbackSelect=document.createElement('select');scenarioSetbackSelect.id='scenarioSetback';scenarioSetbackSelect.setAttribute('aria-label','시나리오 처마선 안쪽 이격');
+for(const [v,t]of [['0.5','50cm (기본)'],['0.3','30cm'],['custom','직접 입력값']])scenarioSetbackSelect.add(new Option(t,v));
+const scenarioAreaStatus=document.createElement('p');scenarioAreaStatus.id='scenarioAreaStatus';scenarioAreaStatus.setAttribute('role','status');scenarioAreaStatus.style.cssText='font-size:13px;margin:3px 0';
+scenarioSetback.append(scenarioSetbackSelect);scenarioReview.querySelector('summary').after(scenarioSetback,scenarioAreaStatus);
+scenarioSetbackSelect.onchange=()=>{
+ if(scenarioSetbackSelect.value==='custom'){get('placementSettings').open=true;get('pvSetback').focus();return;}
+ if(correctionSession||manualSession||drawing){scenarioSetbackSelect.value=[.5,.3].includes(+get('pvSetback').value)?String(+get('pvSetback').value):'custom';notice('모서리 편집을 적용하거나 취소한 뒤 이격을 변경하세요.');return;}
+ const hadPlacement=placementReady;get('pvSetback').value=scenarioSetbackSelect.value;
+ get('pvSetback').dispatchEvent(new Event('input',{bubbles:true}));
+ if(hadPlacement&&roofs[active]?.confirmed!==false)get('applyLayout').click();else {save();redraw();}
+};
+window.addEventListener('solar-layout',({detail})=>{
+ const value=+get('pvSetback').value;scenarioSetbackSelect.value=[.5,.3].includes(value)?String(value):'custom';
+ const confirmed=roofs[active]?.confirmed!==false&&!!roofs[active];
+ scenarioAreaStatus.textContent=detail.mode!=='roof'?'건물을 선택해 처마선을 확정하세요.':!confirmed?'처마선 후보 · 확인 후 설치 영역과 패널을 확정합니다.':'흰 점선: 처마선 안쪽 '+f(value*100)+'cm 설치 영역 · '+detail.panels.length+'장 / '+f(detail.kw)+'kW · 실측 전 시나리오';
+});
+
 window.addEventListener('site-photo-ready',({detail})=>{if(detail.revision===photoRequest)scenarioReview.open=true;});
 window.addEventListener('site-roof-proposals',({detail})=>{if(detail.revision===detectRevision)scenarioReview.open=true;});
 window.addEventListener('parcel-plan',()=>{automaticRoofRequest=null;});window.addEventListener('parcel-plan-clear',()=>{automaticRoofRequest=null;});
