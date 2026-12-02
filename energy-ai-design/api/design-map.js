@@ -5,31 +5,14 @@ export default async function handler(req,res){
  const input=typeof req.body==='string'?JSON.parse(req.body):req.body;
  const key=process.env.VWORLD_API_KEY||process.env.VWORLD_BUILDING_KEY;if(!key)throw Error('브이월드 서버 키가 설정되지 않았습니다.');
  const domain=process.env.VWORLD_DOMAIN||'https://energy-ai-land-survey.spry-hill-0665.chatgpt.site';
- async function call(path,params,building=false){
-  const u=new URL('https://api.vworld.kr/req/'+path);
-  u.search=new URLSearchParams({...params,key:building?(process.env.VWORLD_BUILDING_KEY||key):key,domain,format:'json'});
-  for(let attempt=0;attempt<2;attempt++){
-   let r;
-   try{r=await fetch(u,{signal:AbortSignal.timeout(10000)});}catch{
-    throw Error('브이월드 서버 연결이 지연되고 있습니다. 잠시 후 다시 검색하세요.');
-   }
-   if(r.ok){
-    const d=await r.json();
-    if(d.response?.status==='ERROR')throw Error(d.response.error?.text||d.response.error?.code||'브이월드 조회 실패');
-    return d.response;
-   }
-   if(![502,503,504].includes(r.status)||attempt===1)throw Error(r.status===502||r.status===503||r.status===504?'브이월드 서버가 일시적으로 응답하지 않습니다. 잠시 후 다시 검색하세요.':'브이월드 응답 오류 '+r.status);
-   await new Promise(resolve=>setTimeout(resolve,350));
-  }
- }
+ async function call(path,params,building=false){const u=new URL('https://api.vworld.kr/req/'+path);u.search=new URLSearchParams({...params,key:building?(process.env.VWORLD_BUILDING_KEY||key):key,domain,format:'json'});const r=await fetch(u,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('브이월드 응답 오류 '+r.status);const d=await r.json();if(d.response?.status==='ERROR')throw Error(d.response.error?.text||d.response.error?.code||'브이월드 조회 실패');return d.response;}
  let response;
  if(input.service==='address'){
  if(typeof input.address!=='string'||!input.address.trim()||input.address.length>120||!['EPSG:4326','EPSG:5179'].includes(input.crs))return res.status(400).json({error:'주소와 좌표계를 확인하세요.'});
  const road=/(?:로|길)\s*\d/.test(input.address),types=input.type&&['ROAD','PARCEL'].includes(input.type.toUpperCase())?[input.type.toUpperCase()]:(road?['ROAD','PARCEL']:['PARCEL','ROAD']);
- for(const type of types){
-  response=await call('address',{service:'address',request:'getcoord',version:'2.0',address:input.address,crs:input.crs,type,refine:'true',simple:'false'});
-  if(response?.status==='OK'&&response?.result?.point)break;
- }
+ const attempts=await Promise.allSettled(types.map(type=>call('address',{service:'address',request:'getcoord',version:'2.0',address:input.address,crs:input.crs,type,refine:'true',simple:'false'})));
+ response=attempts.find(r=>r.status==='fulfilled'&&r.value?.status==='OK'&&r.value?.result?.point)?.value;
+ if(!response){const error=attempts.find(r=>r.status==='rejected');if(error)throw error.reason;response=attempts.find(r=>r.status==='fulfilled')?.value;}
  }else if(input.service==='data'){
  const params={service:'data',request:'GetFeature',data:'LP_PA_CBND_BUBUN',crs:'EPSG:5179',geometry:'true',attribute:'true',size:'100',page:'1'};
  if(/^\d{19}$/.test(input.pnu||''))params.attrFilter='pnu:=:'+input.pnu;else if(/^POINT\(\d{6,7}(?:\.\d+)? \d{7}(?:\.\d+)?\)$/.test(input.geomFilter||''))params.geomFilter=input.geomFilter;else return res.status(400).json({error:'필지번호 또는 좌표를 확인하세요.'});
