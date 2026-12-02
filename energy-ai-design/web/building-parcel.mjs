@@ -37,7 +37,8 @@ function overlaps(a,b){
 }
 export function buildingLookupDiagnostics(site,features){
  const exact=buildingsOnSelectedParcel(site,features),set=new Set(exact);
+ const roadParcel=(site?.features||[]).length>0&&(site.features||[]).every(f=>f.landCategory==='도'||/\s도$/.test(String(f.properties?.jibun||'')));
  const parcels=(site?.features||[]).flatMap(f=>polygons(f.geometry));
  const spatial=features.filter(f=>!set.has(f)&&polygons(f.geometry).some(p=>parcels.some(q=>overlaps(p,q))));
- return {returned:features.length,exact:exact.length,spatial:spatial.length,rejected:features.length-exact.length-spatial.length,features:[...exact.map(f=>({...f,lookupMatch:'exact'})),...(!exact.length?spatial.map(f=>({...f,lookupMatch:'spatial-unverified'})):[])]};
+ return {roadParcel,returned:features.length,exact:exact.length,spatial:spatial.length,rejected:features.length-exact.length-spatial.length,features:[...exact.map(f=>({...f,lookupMatch:'exact'})),...(!exact.length&&!roadParcel?spatial.map(f=>({...f,lookupMatch:'spatial-unverified'})):[])]};
 }
