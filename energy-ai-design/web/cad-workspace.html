@@ -1,0 +1,6 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>에너지설계 · 2D CAD</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#102e28;color:white;font:14px system-ui}header{padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}h1{font-size:16px;margin:0 8px 0 0}button,a{font:inherit;color:inherit}button{padding:5px 9px;border:1px solid #739c8e;border-radius:5px;background:#145c4a;cursor:pointer}button:disabled{opacity:.5}#status{margin:0;padding:5px 12px;font-size:13px;background:#e8f2ed;color:#16352e}iframe{display:block;width:100%;height:calc(100dvh - 115px);min-height:360px;border:0}footer{font-size:12px;padding:5px 12px}#error{color:#ffb9a9}</style>
+<header><h1>2D CAD · 별도 작업창</h1><button id="dxf" disabled>원본 DXF 받기</button><button id="json" disabled>연결자료 JSON</button><button id="saved" disabled>수정본 받기</button><span id="error" role="alert"></span></header>
+<p id="status" role="status">현재 설계를 준비하고 있습니다.</p><iframe id="editor" title="CADCraft 2D 편집기" allow="fullscreen"></iframe>
+<footer>CADCraft v0.21.0 · <a href="/cadcraft/LICENSE-MIT" target="_blank">MIT</a> / <a href="/cadcraft/LICENSE-APACHE" target="_blank">Apache-2.0</a> · 수정본은 별도 파일로 받습니다. 현재 설계에 자동 반영되지 않습니다.</footer>
+<script type="module" src="/cad-workspace.mjs"></script></html>
