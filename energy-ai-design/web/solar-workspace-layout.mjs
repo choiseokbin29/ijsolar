@@ -187,7 +187,45 @@ const start = () => {
   }
   @media(max-width:700px){#solarWorkbench #structurePlanner>.studio-properties{max-height:38svh}}
   `;
+  style.textContent+=`
+  /* Mobile panes flow with the document: short fixed caps clipped the map
+     beneath its toolbar and let the settings pane appear over that map. */
+  @media screen and (max-width:700px){
+    body main #solarWorkbench{display:flex;flex-direction:column;height:auto;min-height:0;grid-template-rows:none;gap:8px}
+    body main #solarWorkbench #parcelBaseMap:not(.solar-focus),
+    body main #solarWorkbench>.workbench-roof-pane:not(.solar-focus),
+    body main #solarWorkbench #structurePlanner>.studio-stage:not(.solar-focus),
+    body main #solarWorkbench #structurePlanner>.studio-properties{position:relative!important;top:auto!important;max-height:none!important;height:auto;min-height:0;overflow:visible!important;flex:none;box-sizing:border-box;width:100%;margin:0!important}
+    body main #solarWorkbench #parcelBaseMap #baseMapViewport{height:clamp(320px,55svh,560px)!important;min-height:320px!important;max-height:none!important}
+    body main #solarWorkbench #parcelBaseMap.solar-focus #baseMapViewport{height:calc(100svh - 180px)!important;min-height:200px!important}
+    body main #solarWorkbench #parcelBaseMap .design-toolbar{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:3px!important}
+    body main #solarWorkbench #parcelBaseMap .design-toolbar>.map-mode-control{grid-column:auto!important;padding:0!important}
+    body main #solarWorkbench #parcelBaseMap .design-toolbar>button,
+    body main #solarWorkbench #parcelBaseMap .design-toolbar>label,
+    body main #solarWorkbench #parcelBaseMap .design-toolbar .map-mode-control select{height:34px!important;min-height:34px!important;font-size:12px!important;white-space:nowrap!important;padding:3px!important}
+    body main #solarWorkbench #parcelBaseMap #mapUtilityRow :is(summary,select){height:32px!important;min-height:32px!important;font-size:12px!important;white-space:nowrap!important}
+    body main #solarWorkbench #parcelBaseMap #baseMapControls :is(button,select){min-height:32px!important;padding:3px 6px!important;font-size:12px!important}
+    body main #solarWorkbench #mapUtilityRow .placement-fields,
+    body main #solarWorkbench #mapUtilityRow .map-extra-content{top:36px!important;max-height:45svh}
+    body main #solarWorkbench #placementSettings:not([open])>.placement-fields{display:none!important}
+    body main #solarWorkbench .workbench-roof-pane #roofSurfaceDesign,
+    body main #solarWorkbench .workbench-roof-pane #roofObstacleTools{max-height:none!important;height:auto;overflow:visible}
+    body main #solarWorkbench #structurePlanner .studio-stage #structureScene{height:clamp(320px,52svh,560px)!important;min-height:320px!important;max-height:none!important}
+    body main #solarWorkbench #mobileStructureSettings{border:0;padding:0!important;margin:0!important}
+    body main #solarWorkbench #mobileStructureSettings>summary{display:block;padding:8px!important;min-height:36px;cursor:pointer;font-weight:700;background:#e5f0eb;border-radius:6px}
+    body main #solarWorkbench #mobileStructureSettings:not([open])>.mobile-settings-content{display:none!important}
+    body main #solarWorkbench #mobileStructureSettings>.mobile-settings-content{padding:4px;max-height:none;overflow:visible}
+  }
+  @media screen and (min-width:701px){#mobileStructureSettings>summary{display:none}#mobileStructureSettings{display:block;border:0;padding:0!important;margin:0!important}}
+  `;
   document.head.append(style);
+  const properties=planner.querySelector('.studio-properties'),mobileSettings=document.createElement('details'),mobileSummary=document.createElement('summary'),settingsContent=document.createElement('div');
+  mobileSettings.id='mobileStructureSettings';mobileSummary.textContent='공통 설정 · 배열·높이·부재 (펼치기/접기)';settingsContent.className='mobile-settings-content';
+  for(const child of [...properties.childNodes])settingsContent.append(child);
+  mobileSettings.append(mobileSummary,settingsContent);properties.append(mobileSettings);
+  new MutationObserver(()=>{for(const node of [...properties.childNodes])if(node!==mobileSettings)settingsContent.append(node);}).observe(properties,{childList:true});
+  const smallScreen=matchMedia('(max-width:700px)'),syncSettings=()=>{mobileSettings.open=!smallScreen.matches;};syncSettings();smallScreen.addEventListener('change',syncSettings);
+
   const compactSettings=()=>{const root=document.getElementById('shadowLayoutWorkshop');if(!root||root.querySelector('.layout-help'))return !!root;const details=document.createElement('details');details.className='layout-help';details.innerHTML='<summary>배치 기준 설명</summary>';for(const p of [...root.children].filter(n=>n.tagName==='P'&&!n.id&&!n.hasAttribute('role')))details.append(p);root.append(details);return true;};
   if(!compactSettings()){const observer=new MutationObserver(()=>{if(compactSettings())observer.disconnect();});observer.observe(planner,{childList:true,subtree:true});}
 
