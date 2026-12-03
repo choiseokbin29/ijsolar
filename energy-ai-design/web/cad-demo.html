@@ -1,0 +1,4 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2D CAD 가상 예제</title><p>가상 예제 도면 준비 중 · 실측 자료가 아닙니다.</p><script type="module">
+import {structurePlan,defaultStructure} from './structure-plan.mjs';import {createCadExchange} from './cad-exchange.mjs';
+const design=structurePlan({points:[[0,0],[12,0],[12,10],[0,10]]},{width:1.304,length:2.384,gap:.02,setback:.5,watts:730},{...defaultStructure,tiers:1});const exchange=createCadExchange(design);exchange.source.example=true;const key='energy-cad-'+crypto.randomUUID();sessionStorage.setItem(key,JSON.stringify({createdAt:Date.now(),exchange}));location.replace('/cad-workspace.html#'+key);
+</script></html>
