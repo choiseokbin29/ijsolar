@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {structurePlan,defaultStructure} from '../web/structure-plan.mjs';
+import {createCadExchange} from '../web/cad-exchange.mjs';
+import {cadExchangeDxf} from '../web/cad-dxf.mjs';
+const r=structurePlan({points:[[0,0],[12,0],[12,10],[0,10]]},{width:1.304,length:2.384,gap:.02,setback:.5,watts:730},{...defaultStructure,tiers:1}),x=createCadExchange(r),d=cadExchangeDxf(x);
+const rows=d.trim().split('\n'),pairs=[];for(let i=0;i<rows.length;i+=2)pairs.push([Number(rows[i]),rows[i+1]]);
+assert.ok(d.includes('$INSUNITS\n70\n4'));assert.equal(pairs.filter(([c,v])=>c===1001&&v==='ENERGYAI').length,x.entities.length);
+assert.equal(pairs.filter(([c,v])=>c===0&&v==='LINE').length,r.structure.posts.length+r.structure.members.length);
+assert.equal(pairs.filter(([c,v])=>c===0&&v==='LWPOLYLINE').length,r.panels.length+1);
+assert.ok(d.includes('1000\nP1\n'));assert.ok(!d.includes('NaN'));assert.ok(d.endsWith('0\nEOF\n'));
+const bad=structuredClone(x);bad.entities[0].points_mm[0][0]=NaN;assert.throws(()=>cadExchangeDxf(bad),/좌표/);
+assert.throws(()=>cadExchangeDxf({...x,units:'m'}),/형식/);
+console.log('PASS DXF mm header, layers, entity counts, stable IDs and invalid data guards');
