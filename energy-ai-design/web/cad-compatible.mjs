@@ -7,6 +7,7 @@ export function compatibleDrawing(exchange){
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),minX=Math.min(...xs),minY=Math.min(...ys),w=Math.max(1,Math.max(...xs)-minX),h=Math.max(1,Math.max(...ys)-minY),pad=Math.max(w,h)*.05;
  const colors={ROOF:'#14634d',PANEL:'#287fb1',POST:'#737c88',BASE:'#bb7329',RAIL:'#008c83',BRACE:'#9b49b9'};
  const shapes=exchange.entities.map(e=>{const attrs=`data-entity="${esc(e.id)}" data-layer="${esc(e.layer)}" tabindex="0" role="button" aria-label="${esc(e.id+' '+e.layer)}" vector-effect="non-scaling-stroke" stroke="${colors[e.layer]||'#333'}" stroke-width="1.3"`;
+ if(e.type==='line'&&Math.hypot(e.a_mm[0]-e.b_mm[0],e.a_mm[1]-e.b_mm[1])<1e-6)return `<circle ${attrs} cx="${e.a_mm[0]}" cy="${-e.a_mm[1]}" r="50" fill="white"/>`;
  if(e.type==='line')return `<line ${attrs} x1="${e.a_mm[0]}" y1="${-e.a_mm[1]}" x2="${e.b_mm[0]}" y2="${-e.b_mm[1]}"/>`;
  return `<polygon ${attrs} points="${e.points_mm.map(p=>p[0]+','+-p[1]).join(' ')}" fill="${e.layer==='PANEL'?'#69add330':'none'}"/>`;}).join('');
  return {viewBox:[minX-pad,-minY-h-pad,w+pad*2,h+pad*2],shapes};
