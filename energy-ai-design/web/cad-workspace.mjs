@@ -3,7 +3,7 @@ import {cadExchangeDxf} from './cad-dxf.mjs';
 const el=id=>document.getElementById(id),frame=el('editor');let exchange,dxf,dirty=false,saved=null,ready=false,viewer=null,started=false;
 function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function mode(native){frame.hidden=!native;el('compatible').hidden=native;el('viewerTools').hidden=native;el('selection').hidden=native;}
-function fail(message){mode(false);el('error').textContent='CADCraft 실행 제한 · 호환 2D로 표시합니다.';el('status').textContent='호환 2D 사용 가능 · 그래픽 가속 없이 도면 조회·선택·확대 및 DXF 다운로드를 계속할 수 있습니다.';}
+function fail(message){mode(false);el('error').textContent=(viewer?'CADCraft 실행 오류 · ':'설계자료 연결 오류 · ')+message;el('status').textContent=viewer?'호환 2D로 도면 조회·선택·확대 및 DXF 다운로드를 계속할 수 있습니다.':'설계 화면에서 패널·구조물을 배치한 뒤 상단 2D CAD 링크로 다시 여세요.';}
 window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
 window.addEventListener('message',async event=>{
  if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
