@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {defaultStructure,structurePlan} from '../web/structure-plan.mjs';
+import {automaticShadowSettings} from '../web/shadow-row-packing.mjs';
+assert.equal(defaultStructure.reserveShadow,true);
+assert.equal(automaticShadowSettings({}).reserveShadow,true);
+assert.equal(automaticShadowSettings({reserveShadow:false}).reserveShadow,false);
+assert.equal(automaticShadowSettings({reserveShadow:false},{reserveShadow:true}).reserveShadow,true);
+assert.equal(automaticShadowSettings({reserveShadow:true},{reserveShadow:false}).reserveShadow,false);
+const roof={points:[[0,0],[18,0],[18,30],[0,30]]},opts={width:1.304,length:2.384,gap:.02,setback:.5,watts:730};
+const cfg={layoutAlgorithm:'shadow-pack-v3',layoutMode:'repeated',panelsPerRack:2,tiers:2,panelTilt:15};
+const on=structurePlan(roof,opts,cfg),off=structurePlan(roof,opts,{...cfg,reserveShadow:false});
+assert.equal(on.structure.packing.reserveShadow,true);assert.equal(off.structure.packing.reserveShadow,false);
+assert.ok(on.structure.packing.rows[1].gapBefore_m>off.structure.packing.rows[1].gapBefore_m);
+console.log('PASS default shadow on, explicit off preserved, toggle both directions, computed spacing responds');
