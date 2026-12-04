@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {openSharedLogin} from '../web/shared-login-panel.mjs';
+const calls=[],status={textContent:''},result={},handler=()=>{},details={hidden:true,open:false,append:x=>calls.push(['result',x]),scrollIntoView:()=>calls.push(['scroll'])};
+const form={onsubmit:handler,closest:()=>details,elements:{email:{focus:()=>calls.push(['focus'])}}};
+const panel={insertBefore:(node,anchor)=>calls.push(['move',node,anchor])};
+const doc={getElementById:id=>id==='shared-login'?form:result};
+assert.equal(openSharedLogin(panel,status,doc),true);
+assert.equal(details.open,true);assert.equal(details.hidden,false);assert.equal(form.onsubmit,handler);
+assert.deepEqual(calls[0],['move',details,status]);assert.deepEqual(calls[1],['result',result]);
+assert.equal(openSharedLogin(panel,status,{getElementById:()=>null}),false);assert.match(status.textContent,/로그인 화면/);
+console.log('PASS inline form, visible result, retained submit handler, unavailable-form feedback');
