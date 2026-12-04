@@ -91,3 +91,25 @@ body main #shadowLayoutWorkshop :is(#slComparison,#slRowsTable) :is(th,td){white
 body main #shadowLayoutWorkshop :is(#slComparison,#slRowsTable){overflow:auto;overscroll-behavior-x:contain}
 body main #shadowLayoutWorkshop :is(#slComparison,#slRowsTable) th{position:sticky;top:0;background:#e6f0eb;z-index:1}
 }
+
+/* v1: compact controls only; preserve calculation and pane ordering. */
+@media screen {
+html body main{padding-top:8px}
+html body main .brand{margin-bottom:6px;gap:6px}
+html body main .brand h1{font-size:18px}
+html body main .brand img{width:30px;height:30px}
+html body main :is(#workspaceTabs,.studio-nav){gap:3px!important;margin:3px 0!important;padding:3px!important}
+html body main .studio-nav{display:flex!important;flex-wrap:wrap!important}
+html body main :is(#workspaceTabs,.studio-nav) :is(button,a){flex:0 1 auto!important;min-width:0!important;min-height:24px!important;height:auto!important;padding:3px 7px!important;font-size:12px!important;line-height:1.15!important;border-radius:4px!important}
+html body main :is(#lookupPanel,#parcelHistory){padding:6px 8px!important;margin:4px 0!important}
+html body main :is(#search,#placementDock,#roofSurfaceDesign,#roofObstacleTools,#structurePlanner,#productLibrary) :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])){box-sizing:border-box;min-height:26px!important;height:26px!important;padding:2px 5px!important;font-size:12px!important;line-height:1.2!important;border-radius:4px!important}
+html body main #structurePlanner .studio-properties :is(select,input:not([type=checkbox]):not([type=range])){min-height:26px!important;height:26px!important;font-size:12px!important;padding:2px 4px!important}
+html body main :is(#placementDock,#roofSurfaceDesign,#roofObstacleTools,#structurePlanner,#lookupPanel) label{font-size:12px!important;margin-bottom:2px!important;line-height:1.25!important}
+html body main :is(#placementDock,#roofSurfaceDesign,#roofObstacleTools,#structurePlanner) :is(.work,.struct-fields,.sl-fields,.struct-actions,.roof-actions){gap:3px!important;padding:2px!important;margin-block:3px!important}
+html body main :is(#placementDock,#roofSurfaceDesign,#roofObstacleTools,#structurePlanner) summary{font-size:12px!important;margin-block:3px!important;padding-block:3px!important}
+html body main #placementSettings .placement-fields :is(input[type=number],select){width:76px!important;max-width:100%!important;min-height:26px!important}
+html body main :is(#mapUtilityRow,#baseMapControls) :is(button,select,summary){min-height:26px!important;height:26px!important;font-size:12px!important;padding:2px 5px!important}
+html body main :is(#placementDock,#roofSurfaceDesign,#roofObstacleTools,#structurePlanner) p{margin-block:3px!important;font-size:12px;line-height:1.3}
+html body main #query{min-height:28px!important;height:28px!important;font-size:14px!important}
+html body main #lookupPanel :is(label,p){margin-block:3px!important;font-size:12px!important}
+}
