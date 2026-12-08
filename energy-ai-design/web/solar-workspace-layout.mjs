@@ -258,6 +258,14 @@ const start = () => {
     });
     target.addEventListener('dblclick',event=>{
       if(workspaceControl(event.target))return;
+      const map=event.target.closest('#baseMapViewport');
+      if(map&&map.dataset.outlineFinished){
+        delete map.dataset.outlineFinished;
+        event.preventDefault();event.stopPropagation();return;
+      }
+      if(map?.classList.contains('roof-picking')){
+        event.preventDefault();event.stopPropagation();return;
+      }
       event.preventDefault();event.stopPropagation();
       window.dispatchEvent(new Event('workspace-surface-doubleclick'));
       button.click();

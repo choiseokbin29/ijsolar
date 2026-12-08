@@ -32,6 +32,11 @@ export function buildingAtPixel(rings,point,project,tolerance=6){
   return -1;
 }
 
+export function isOutlineDoubleTap(previous,current){
+  return !!previous&&previous.type===current.type&&current.time-previous.time<=450&&
+    Math.hypot(current.x-previous.x,current.y-previous.y)<=(current.type==='touch'?18:6);
+}
+
 function meridian(latitude) {
   return a * (normalizer*latitude
     - (3*eccentricity/8 + 3*e4/32 + 45*e6/1024)*Math.sin(2*latitude)
@@ -134,7 +139,8 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   }
 
   let buildingLines=true;window.addEventListener('site-boundary-visibility',({detail})=>{outlines.checked=detail.land;buildingLines=detail.building;draw();});
-  let solarLayout={panels:[],buildings:[],mode:'off'},roofPicking=false,crosshairMode=false;window.addEventListener('site-roof-picking',({detail})=>{roofPicking=typeof detail==='object'?detail.on:detail;crosshairMode=!!detail?.crosshair;viewport.classList.toggle('map-point-picking',!!roofPicking);emitCursor();});
+  let mapTapTimer;
+  let solarLayout={panels:[],buildings:[],mode:'off'},roofPicking=false,crosshairMode=false,outlinePicking=false,immediatePicking=false,lastOutlineTap=null;window.addEventListener('site-roof-picking',({detail})=>{roofPicking=typeof detail==='object'?detail.on:detail;crosshairMode=!!detail?.crosshair;outlinePicking=!!detail?.finishOnDoubleTap;immediatePicking=!!detail?.immediate;lastOutlineTap=null;clearTimeout(mapTapTimer);viewport.classList.toggle('map-point-picking',!!roofPicking);emitCursor();});
   function emitCursor(){if(features.length)window.dispatchEvent(new CustomEvent('site-map-cursor',{detail:projectedFromWorld(center)}));}
   window.addEventListener('site-map-manual-fit',()=>fitFeatures());window.addEventListener('site-map-center-request',emitCursor);window.addEventListener('site-map-center',({detail})=>{center=world(detail);draw();});window.addEventListener('site-map-nudge',({detail})=>{if(!features.length)return;const p=projectedFromWorld(center);center=world([p[0]+detail[0],p[1]+detail[1]]);draw();});
   window.addEventListener('solar-layout',({detail})=>{solarLayout=detail;draw();});
@@ -599,6 +605,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   }
   viewport.onpointerleave=()=>{viewport.classList.remove('map-control-hover');if(hoverRoofPoint!==-1){hoverRoofPoint=-1;draw();}};
   viewport.onpointerdown=event => {
+    delete viewport.dataset.outlineFinished;
     clearTimeout(mapTapTimer);
     if (!inImage(event)||mapControl(event.target)) return;
     if (event.button!==0 || pointers.size>=2 || (pointers.size && event.pointerType!=='touch')) return;
@@ -645,12 +652,25 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     pan=null;
     return tapped;
   }
-  let mapTapTimer;
   window.addEventListener('workspace-surface-doubleclick',()=>clearTimeout(mapTapTimer));
   viewport.onpointerup=event => {
     if(roofDrag?.id===event.pointerId){const drag=roofDrag;roofDrag=null;viewport.classList.remove('map-control-drag');if(inImage(event))window.dispatchEvent(new CustomEvent('site-roof-control-move',{detail:{index:drag.index,point:pointerCoordinate(event).map((v,i)=>v+drag.offset[i]),final:true}}));return}
     const tapped=finishPointer(event,true);
-    if(!tapped)return;clearTimeout(mapTapTimer);
+    if(!tapped){lastOutlineTap=null;return;}
+    clearTimeout(mapTapTimer);
+    if(outlinePicking){
+      const tap={x:event.clientX,y:event.clientY,time:performance.now(),type:event.pointerType};
+      if(isOutlineDoubleTap(lastOutlineTap,tap)){
+        lastOutlineTap=null;
+        viewport.dataset.outlineFinished='true';
+        window.dispatchEvent(new Event('site-map-outline-finish'));
+      }else{
+        lastOutlineTap=tap;
+        handleMapTap(event);
+      }
+      return;
+    }
+    if(immediatePicking){handleMapTap(event);return;}
     const tapEvent={clientX:event.clientX,clientY:event.clientY};mapTapTimer=setTimeout(()=>handleMapTap(tapEvent),450);
   };
   function handleMapTap(event){

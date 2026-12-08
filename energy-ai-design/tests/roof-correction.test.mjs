@@ -4,4 +4,9 @@ const expanded=correctedRoof(source,[[0,0],[40,0],[40,15],[0,15]]);assert(expand
 const reload=loadRoofCorrection(storage,'building-A',source);assert.deepEqual(reload.points,expanded.points);assert.deepEqual(reload.originalPoints,source.points);assert.equal(loadRoofCorrection(storage,'building-B',source).corrected,undefined);
 assert.throws(()=>correctedRoof(source,[[0,0],[20,10],[20,0],[0,10]]),/교차/);assert.throws(()=>correctedRoof(source,[[0,0],[Infinity,2],[4,3]]));
 const restored=originalRoof(reload);assert.equal(restored.corrected,false);assert.deepEqual(restored.points,source.points);saveRoofCorrection(storage,restored);assert.equal(storage.values.size,0);assert.equal(buildingCorrectionKey({properties:{bd_mgt_sn:'id-A'}}),'id-A');
+const irregular = [[-8, -2], ...Array.from({length:32}, (_, i) => [i, -2]), [35, 1], [35, 14], [12, 14], [12, 8], [5, 8], [5, 14], [-8, 14]];
+const freeOutline = correctedRoof(source, irregular);
+assert.deepEqual(freeOutline.points, irregular);
+saveRoofCorrection(storage, freeOutline);
+assert.deepEqual(loadRoofCorrection(storage, 'building-A', source).points, irregular);
 console.log('PASS correction validation, immutable API original, per-building persistence, restore and cross-building isolation');
