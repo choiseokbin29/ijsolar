@@ -1,7 +1,7 @@
 import {openSharedLogin} from './shared-login-panel.mjs';
 import {currentProject,projectRestoring} from './pv-design.mjs?v=api-first1';
 import {designSnapshot,designRevision} from './design-state.mjs';
-import {reportPdf} from './report-pdf.mjs';
+import {encodePdf,reportPdf} from './report-pdf.mjs';
 import {permitPayload} from './permit-payload.mjs';
 import {SHARED_URL,SHARED_KEY} from './solar-five-models/shared-config.mjs';
 import {restoreProject} from './pv-design.mjs?v=api-first1';
@@ -33,3 +33,50 @@ el('permitBackupFile').onchange=async()=>{const file=el('permitBackupFile').file
 function download(name,blob){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 el('permitSharedRefresh').onclick=async()=>{const list=el('permitSharedList');list.replaceChildren();try{const rows=await store.list();for(const row of rows){const section=document.createElement('details'),summary=document.createElement('summary'),count=row.report_files?.[0]?.count||0,complete=Number.isInteger(row.provenance?.expected_file_count)&&count===row.provenance.expected_file_count;summary.textContent=row.title+' · '+new Date(row.created_at).toLocaleString('ko-KR')+(complete?'':' · 저장 미완료');section.append(summary);list.append(section);if(!complete)continue;const open=document.createElement('button');open.type='button';open.textContent='첨부 확인·다운로드';section.append(open);open.onclick=async()=>{open.disabled=true;try{const {report,files}=await store.load(row.id);for(const file of files){const b=document.createElement('button');b.type='button';b.textContent=file.object_path.split('/').at(-1)+' 다운로드';b.onclick=async()=>{try{download(report.payload.backup?.name||file.object_path.split('/').at(-1),await store.download(report,file));status.textContent='다운로드·무결성 확인 완료';}catch(e){status.textContent=e.message;}};section.append(b);}if(report.payload.project){const restore=document.createElement('button');restore.type='button';restore.textContent='이 설계 복원';restore.onclick=async()=>{try{const file=files.find(f=>f.object_path.endsWith('/project.json'));if(!file)throw Error('프로젝트 원본 첨부가 없습니다.');const project=JSON.parse(await(await store.download(report,file)).text()),result=restoreProject(project);status.textContent=result.verified?'서버 설계 복원 완료 · 형상·체결·발주 수량 일치':'서버 설계 입력 복원 완료';}catch(e){status.textContent=e.message;}};section.append(restore);}}catch(e){status.textContent=e.message;open.disabled=false;}};}status.textContent=rows.length?'서버에 저장된 자료를 선택하세요.':'서버에 저장된 자료가 없습니다.';}catch(e){status.textContent=e.message;}};
 window.addEventListener('shared-proposal-ready',({detail})=>{lastProposal=detail;status.textContent='제안서 다운로드 완료 후 공용 저장 버튼으로 같은 설계와 PDF를 서버에 보관할 수 있습니다.'});
+
+const planPdfButton=document.createElement('button');
+planPdfButton.type='button';
+planPdfButton.textContent='배치도 PDF 한 장 저장';
+button.before(planPdfButton);
+planPdfButton.onclick=async()=>{
+ if(job){status.textContent='다른 설계를 저장 중입니다.';return;}
+ job={};
+ button.disabled=true;
+ planPdfButton.disabled=true;
+ try{
+  if(projectRestoring())throw Error('건물선 편집·보정을 완료한 뒤 저장하세요.');
+  const layout=designSnapshot();
+  if(!layout?.panels?.length)throw Error('설치영역을 지정하고 패널 배치를 먼저 적용하세요.');
+  const revision=designRevision();
+  const project=currentProject();
+  const payload=permitPayload(project,layout);
+  status.textContent='배치도 이미지 한 장을 준비하는 중입니다…';
+  const map=await maps();
+  if(!map?.work)throw Error('패널이 표시된 배치도 이미지를 가져오지 못했습니다.');
+  const image=new Image();
+  image.src=map.work;
+  await image.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=1190;
+  canvas.height=1684;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#152b3c';
+  ctx.font='bold 40px sans-serif';
+  ctx.fillText('태양광 설계 배치도',60,95,1070);
+  ctx.font='25px sans-serif';
+  ctx.fillText(payload.fields.address||'주소 미확인',60,145,1070);
+  ctx.fillText(`모듈 ${layout.panels.length}장 · ${layout.kw} kWp · 설계 검토용`,60,185,1070);
+  const scale=Math.min(1070/image.naturalWidth,1410/image.naturalHeight);
+  ctx.drawImage(image,60+(1070-image.naturalWidth*scale)/2,220,image.naturalWidth*scale,image.naturalHeight*scale);
+  const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.93));
+  if(!jpeg)throw Error('배치도 이미지 변환에 실패했습니다.');
+  const pdf=encodePdf([new Uint8Array(await jpeg.arrayBuffer())],canvas.width,canvas.height);
+  if(revision!==designRevision())throw Error('배치가 변경됐습니다. 현재 설계로 다시 저장하세요.');
+  const title=(payload.fields.address||'태양광').replace(/[\\/:*?"<>|]/g,'_');
+  download(title+'-배치도.pdf',pdf);
+  status.textContent='배치도 PDF 다운로드를 시작했습니다.';
+ }catch(error){status.textContent=error.message;}
+ finally{job=null;button.disabled=false;planPdfButton.disabled=false;}
+};

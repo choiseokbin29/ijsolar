@@ -627,7 +627,10 @@ byId('search').onsubmit = async event => {
     }else{
       byId('status').textContent='필지 설계 · 토지 좌표를 적용했습니다. 패널 규격을 확인하고 패널 배치를 누르세요.';
     }
-    if(lookup===activeLookup&&!byId('result').hidden)byId('parcelBaseMap').scrollIntoView({block:'start'});
+    if(lookup===activeLookup&&!byId('result').hidden){
+      const linked=new URLSearchParams(location.search).has('taeStation') && window.opener;
+      byId(linked?'lookupPanel':'parcelBaseMap').scrollIntoView({block:'start'});
+    }
   } catch (error) {
     if (lookup !== activeLookup) return;
     byId('status').textContent = (location ? '주소 위치 확인 완료 · 경계 조회 실패. ' : '') + (error.name==='TimeoutError'?'주소 서버 응답이 지연됐습니다. 잠시 후 다시 검색해 주세요.':error.message);
@@ -877,7 +880,7 @@ byId('makeReport').onclick = async () => {
 <script type="module" src="/pv-design.mjs?v=api-first1"></script>
 <script type="module" src="/device-workspace.mjs"></script>
 <script src="/vendor/pdf-lib/pdf-lib.min.js"></script>
-<script type="module" src="/unified-workspace.mjs"></script><script type="module" src="/permit-share.mjs"></script>
+<script type="module" src="/unified-workspace.mjs"></script><script type="module" src="/station-link.mjs"></script><script type="module" src="/permit-share.mjs"></script>
 <script type="module" src="/solar-yield-ui.mjs"></script>
 <script type="module" src="/electrical-ui.mjs"></script>
 <script type="module" src="/product-library-ui.mjs"></script>
