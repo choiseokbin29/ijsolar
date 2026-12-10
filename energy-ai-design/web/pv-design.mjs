@@ -395,3 +395,56 @@ get('obstacleAccept').onclick=()=>{const roof=roofs[active],chosen=checkedObstac
 get('obstacleReject').onclick=()=>{const roof=roofs[active],chosen=checkedObstacles();if(!roof||!chosen.size)return;roof.obstacles=roof.obstacles.filter((_,i)=>!chosen.has(i));obstacleChanged('선택 후보 제거·해제');};
 get('ridgeApply').onclick=()=>{const roof=roofs[active],width=Number(get('ridgeClearance').value);if(!roof||roof.type!=='gable'||!Number.isFinite(width)||width<0||width>10){get('obstacleStatus').textContent='용마루 폭은 0~10m입니다.';return;}roof.ridgeClearance=width;obstacleChanged('용마루 전체 폭 '+f(width)+'m 적용');};
 window.addEventListener('solar-layout',refreshObstacles);refreshObstacles();
+
+
+const plantLinkParams=new URLSearchParams(location.search);
+const plantLinkNonce=plantLinkParams.get('plantSession');
+const plantHubOrigin='https://taehaengseo.vercel.app';
+if(plantLinkNonce&&window.opener){
+ const hub=window.opener;
+ const panel=document.createElement('section');
+ panel.className='struct-actions';
+ panel.innerHTML='<strong data-plant-name>태행서 발전소</strong><button type="button" disabled>이 발전소에 설계 저장</button><p role="status">발전소를 불러오는 중입니다.</p>';
+ get('lookupPanel').before(panel);
+ const button=panel.querySelector('button'), status=panel.querySelector('[role=status]');
+ let activePlant;
+ let saveTimeout;
+ const tellHub=(type,fields={})=>hub.postMessage({type,nonce:plantLinkNonce,...fields},plantHubOrigin);
+ window.addEventListener('message',event=>{
+  if(event.origin!==plantHubOrigin||event.source!==hub||event.data?.nonce!==plantLinkNonce)return;
+  const message=event.data;
+  if(message.type==='plant-open'&&!activePlant){
+   try{
+    panel.querySelector('[data-plant-name]').textContent=message.name;
+    if(message.design){
+     const result=restoreProject(message.design);
+     status.textContent=result.migrated?'이전 설계 조건을 불러왔습니다. 패널을 다시 배치하세요.':'저장된 설계를 불러왔습니다.';
+    }else{
+     get('clearLookup').click();
+     get('query').value=message.address||'';
+     if(message.address)get('buildingAddressSearch').click();
+     status.textContent=message.address?'등록 주소에서 설계를 시작합니다.':'설계할 현장 주소를 입력하세요.';
+    }
+    activePlant=message.id;
+    button.disabled=false;
+   }catch(error){status.textContent='설계 복원 실패 · '+error.message;}
+  }
+  if(message.type==='plant-result'){
+   clearTimeout(saveTimeout);
+   status.textContent=message.error||'태행서에 설계를 저장했습니다.';
+   button.disabled=!activePlant;
+  }
+ });
+ button.onclick=()=>{
+  if(hub.closed){status.textContent='태행서 화면을 열고 발전소를 다시 선택하세요.';return;}
+  try{
+   const design=currentProject();
+   if(!design.data?.features?.length||!design.placementReady){status.textContent='주소를 조회하고 패널을 배치한 뒤 저장하세요.';return;}
+   button.disabled=true;
+   status.textContent='태행서에 설계를 저장하는 중입니다.';
+   tellHub('plant-save',{design});
+   saveTimeout=setTimeout(()=>{button.disabled=false;status.textContent='저장 확인을 받지 못했습니다. 태행서 창을 확인하세요.';},15000);
+  }catch(error){button.disabled=false;status.textContent=error.message;}
+ };
+ window.addEventListener('load',()=>setTimeout(()=>tellHub('plant-ready'),0),{once:true});
+}
