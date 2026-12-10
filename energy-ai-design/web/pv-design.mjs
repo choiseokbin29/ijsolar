@@ -407,6 +407,25 @@ get('ridgeApply').onclick=()=>{const roof=roofs[active],width=Number(get('ridgeC
 window.addEventListener('solar-layout',refreshObstacles);refreshObstacles();
 
 
+async function makePermitElectricalAttachment(result){
+ const {electricalSvg}=await import('./electrical-plan.mjs');
+ const url=URL.createObjectURL(new Blob([electricalSvg(result)],{type:'image/svg+xml'}));
+ try{
+  const image=new Image();
+  image.src=url;
+  await image.decode();
+  const canvas=document.createElement('canvas');
+  canvas.width=1400;
+  canvas.height=Math.min(2400,Math.max(1,Math.round(image.naturalHeight*1400/image.naturalWidth)));
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  const data=canvas.toDataURL('image/png');
+  return data.length<=3500000?{schema:'energy-electrical-preview/1',png:data}:null;
+ }finally{URL.revokeObjectURL(url);}
+}
+
 const plantLinkParams=new URLSearchParams(location.search);
 const plantLinkNonce=plantLinkParams.get('plantSession');
 const plantHubOrigin='https://taehaengseo.vercel.app';
@@ -445,13 +464,22 @@ if(plantLinkNonce&&window.opener){
    button.disabled=!activePlant;
   }
  });
- button.onclick=()=>{
+ button.onclick=async()=>{
   if(hub.closed){status.textContent='태행서 화면을 열고 발전소를 다시 선택하세요.';return;}
   try{
    const design=currentProject();
    if(!design.data?.features?.length||!design.placementReady){status.textContent='주소를 조회하고 패널을 배치한 뒤 저장하세요.';return;}
    button.disabled=true;
    status.textContent='태행서에 설계를 저장하는 중입니다.';
+   const {currentElectricalResult}=await import('./electrical-plan.mjs');
+   const {designRevision}=await import('./design-state.mjs');
+   const revision=designRevision();
+   const electrical=currentElectricalResult(revision);
+   if(electrical){
+    const attachment=await makePermitElectricalAttachment(electrical);
+    if(designRevision()!==revision||!currentElectricalResult(revision))throw Error('설계 또는 전기 입력이 바뀌었습니다. 다시 검사하고 저장하세요.');
+    if(attachment)design.permitElectricalAttachment=attachment;
+   }
    tellHub('plant-save',{design});
    saveTimeout=setTimeout(()=>{button.disabled=false;status.textContent='저장 확인을 받지 못했습니다. 태행서 창을 확인하세요.';},15000);
   }catch(error){button.disabled=false;status.textContent=error.message;}
