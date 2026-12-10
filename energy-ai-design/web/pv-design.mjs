@@ -298,7 +298,17 @@ window.addEventListener("main-tier-mode",({detail})=>{applyStructureChange({...s
 window.addEventListener("main-structure-edit",({detail})=>{applyStructureChange({...structureConfig,...detail})});
 
 const projectFieldIds=['query','pvMode','pvWidth','pvLength','pvWatts','pvPanelGap','pvGap','pvSetback','pvAngle','pvTilt','pvOpacity','mixedZones','showInset50mm'];
-export function currentProject(){return structuredClone({schema:'energy-project/1',designModel:'roof-plane/1',data,roofs,draft,active,apiFeatures,placementReady,angleReady,structureConfig,integrity:designIntegrity(layout),fields:{...Object.fromEntries(projectFieldIds.map(id=>[id,get(id)?.type==='checkbox'?get(id).checked:get(id)?.value])),mixedZones:!!layout?.mixed}})}
+function currentPermitSummary(layout,ready){
+ if(!ready||!layout?.panels?.length||!Number.isFinite(layout.kw)||layout.kw<=0)return null;
+ const zones=layout.mixed?layout.zonePlans:[layout];
+ const ratings=new Set(zones.map(zone=>zone.watts));
+ const sizes=new Set(zones.map(zone=>{
+  const p=zone.parameters||{};
+  return [p.moduleWidth,p.moduleLength].sort((a,b)=>a-b).join('x');
+ }));
+ return {panelCount:layout.panels.length,dcKwp:layout.kw,mixedPanelRatings:ratings.size>1,mixedPanelDimensions:sizes.size>1};
+}
+export function currentProject(){return structuredClone({schema:'energy-project/1',designModel:'roof-plane/1',data,roofs,draft,active,apiFeatures,placementReady,angleReady,structureConfig,integrity:designIntegrity(layout),permitSummary:currentPermitSummary(layout,placementReady),fields:{...Object.fromEntries(projectFieldIds.map(id=>[id,get(id)?.type==='checkbox'?get(id).checked:get(id)?.value])),mixedZones:!!layout?.mixed}})}
 function applyProject(copy){previousZone=null;data=copy.data;roofs=(copy.roofs||[]).filter(r=>r.confirmed===true&&(r.source==='manual'||r.source==='photo-auto'||(r.source==='api'&&r.apiKey&&r.originalPoints)));draft=copy.draft||[];active=Math.min(Math.max(0,copy.active||0),Math.max(0,roofs.length-1));apiFeatures=copy.apiFeatures||[];renderApiBuildingList();placementReady=!!copy.placementReady&&(copy.fields?.pvMode!=='roof'||roofs.length>0);angleReady=!!copy.angleReady;structureConfig={...defaultStructure,...copy.structureConfig};for(const id of projectFieldIds){const input=get(id),value=copy.fields?.[id];if(!input)continue;if(input.type==='checkbox')input.checked=value===true;else if(value!==undefined)input.value=value;}key=data?JSON.stringify(data.features.map(f=>f.pnu||f.geometry)):'';picking(false);previousZone=get('pvMode').value==='roof'?roofs[active]:data;editor();if(!data){layout=empty();send('solar-layout',layout);get('stepStatus').textContent='주소와 영역을 선택하거나 프로젝트를 불러오세요.';notice('현재 배치 없음 · 프로젝트를 불러오세요.');return;}if(redraw()===false)throw Error(lastLayoutError);}
 export function restoreProject(p){if(restoringProject)throw Error('이미 프로젝트를 복원 중입니다.');if(manualSession||correctionSession)throw Error('영역 지정·보정을 완료하거나 취소한 뒤 복원하세요.');const copy=validateProject(p),before=currentProject(),migrated=!!copy.integrity&&copy.designModel!=='roof-plane/1';if(migrated){for(const r of copy.roofs){if(r.type!=='gable'){const tilt=Number(r.structureSettings?.roofTilt??copy.structureConfig?.roofTilt??0);r.tiltA=tilt;r.tiltB=tilt;}}copy.placementReady=false;copy.angleReady=false;copy.integrity=null;}restoringProject=true;let actual;try{applyProject(copy);actual=designIntegrity(layout);assertIntegrity(copy.integrity,actual);}catch(error){try{applyProject(before);}catch{}throw error;}finally{restoringProject=false;}const result={verified:!!copy.integrity,migrated,integrity:actual,repairedFields:copy.repairedFields||[]};window.dispatchEvent(new CustomEvent('project-restored',{detail:{data:structuredClone(data),...result}}));return result;}
 
