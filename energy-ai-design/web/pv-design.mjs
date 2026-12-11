@@ -426,6 +426,23 @@ async function makePermitElectricalAttachment(result){
  }finally{URL.revokeObjectURL(url);}
 }
 
+async function permitDesignIdentity(plantId,design,panels){
+ const digest=async value=>{
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item)));
+  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+ };
+ const roofs=design.roofs.filter(roof=>roof.confirmed===true);
+ const buildingIds=design.fields.pvMode==='roof'
+  ?await Promise.all(roofs.map(roof=>roof.apiKey||digest(roof.originalPoints||roof.points).then(hash=>'manual:'+hash)))
+  :['land'];
+ const parcelIds=(design.data?.features||[]).map(feature=>feature.pnu||feature.properties?.pnu||feature.properties?.PNU)
+  .map(value=>String(value||'').trim()).filter(value=>/^\d{19}$/.test(value));
+ const layoutRevision=await digest({
+  parcels:design.data?.features,roofs:roofs.map(({points,holes,ridge,ridgeLine,ridgeFraction,type,tiltA,tiltB,structureSettings,structureFields,faceSettings})=>({points,holes,ridge,ridgeLine,ridgeFraction,type,tiltA,tiltB,structureSettings,structureFields,faceSettings})),
+  fields:design.fields,structure:design.structureConfig,panels
+ });
+ return {plantId,buildingIds:[...new Set(buildingIds)].sort(),parcelIds:[...new Set(parcelIds)].sort(),layoutRevision};
+}
 const plantLinkParams=new URLSearchParams(location.search);
 const plantLinkNonce=plantLinkParams.get('plantSession');
 const plantHubOrigin='https://taehaengseo.vercel.app';
@@ -467,18 +484,30 @@ if(plantLinkNonce&&window.opener){
  button.onclick=async()=>{
   if(hub.closed){status.textContent='태행서 화면을 열고 발전소를 다시 선택하세요.';return;}
   try{
+   const {designRevision}=await import('./design-state.mjs');
+   const revision=designRevision();
    const design=currentProject();
    if(!design.data?.features?.length||!design.placementReady){status.textContent='주소를 조회하고 패널을 배치한 뒤 저장하세요.';return;}
    button.disabled=true;
    status.textContent='태행서에 설계를 저장하는 중입니다.';
    const {currentElectricalResult}=await import('./electrical-plan.mjs');
-   const {designRevision}=await import('./design-state.mjs');
-   const revision=designRevision();
+   design.identity=await permitDesignIdentity(activePlant,design,layout?.panels||[]);
+   if(designRevision()!==revision)throw Error('설계가 변경됐습니다. 다시 저장하세요.');
    const electrical=currentElectricalResult(revision);
    if(electrical){
     const attachment=await makePermitElectricalAttachment(electrical);
-    if(designRevision()!==revision||!currentElectricalResult(revision))throw Error('설계 또는 전기 입력이 바뀌었습니다. 다시 검사하고 저장하세요.');
+    if(designRevision()!==revision||JSON.stringify(currentElectricalResult(revision))!==JSON.stringify(electrical))throw Error('설계 또는 전기 입력이 바뀌었습니다. 다시 검사하고 저장하세요.');
     if(attachment)design.permitElectricalAttachment=attachment;
+    const e=electrical.settings;
+    const site=design.data||{};
+    const address=[site.roadAddress,site.parcelAddress].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||design.fields.query;
+    const ratings=[...new Set((electrical.panels||[]).map(panel=>panel.watts))];
+    design.permitElectrical={...electrical,identity:design.identity,fields:{
+     address,count:electrical.summary.panels,watts:ratings.length===1?ratings[0]:undefined,
+     module:e.moduleSource?e.moduleModel:undefined,inverter:e.inverterSource?e.inverterModel:undefined,
+     invUnit:e.inverterSource?e.acKw:undefined,invCount:e.inverterSource?e.inverters:undefined,
+     invOutput:e.inverterSource&&e.acVoltage?e.acVoltage+' V':undefined
+    }};
    }
    tellHub('plant-save',{design});
    saveTimeout=setTimeout(()=>{button.disabled=false;status.textContent='저장 확인을 받지 못했습니다. 태행서 창을 확인하세요.';},15000);
