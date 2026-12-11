@@ -3,7 +3,24 @@ export const electricalDefaults={target:17,parallel:1,inverters:1,mppts:2,module
 const numeric=['target','parallel','inverters','mppts','watts','voc','vmp','isc','imp','betaVoc','betaVmp','cold','hot','currentFactor','acKw','maxDc','mpptMin','mpptMax','maxImp','maxIsc','stringIsc','acVoltage','pf','acMax','breaker','mainBreaker'];
 export function electricalSettings(raw={}){const s={...electricalDefaults,...raw};for(const k of numeric){if(s[k]===''||s[k]===null||s[k]===undefined){s[k]=null;continue;}s[k]=Number(s[k]);if(!Number.isFinite(s[k]))throw Error(k+' 값이 숫자가 아닙니다.');}for(const k of ['target','parallel','inverters','mppts'])if(!Number.isInteger(s[k])||s[k]<1||s[k]>100)throw Error(k+'는 1~100 정수입니다.');for(const k of numeric.filter(k=>!['target','parallel','inverters','mppts','betaVoc','betaVmp','cold','hot'].includes(k)))if(s[k]!==null&&s[k]<=0)throw Error(k+'는 양수여야 합니다.');if(s.pf!==null&&s.pf>1)throw Error('역률은 0 초과 1 이하입니다.');if(s.currentFactor!==null&&s.currentFactor<1)throw Error('전류 보정계수는 1 이상입니다.');if(s.cold!==null&&s.hot!==null&&s.cold>=s.hot)throw Error('최저 셀 온도는 최고보다 낮아야 합니다.');for(const k of ['betaVoc','betaVmp'])if(s[k]!==null&&(s[k]>0||s[k]<-2))throw Error('온도계수는 %/℃ 단위의 -2~0 값입니다.');if(s.mpptMin!==null&&s.mpptMax!==null&&s.mpptMin>=s.mpptMax)throw Error('MPPT 전압 범위를 확인하세요.');if(s.voc!==null&&s.vmp!==null&&s.vmp>=s.voc)throw Error('Vmp는 Voc보다 낮아야 합니다.');if(s.isc!==null&&s.imp!==null&&s.imp>s.isc)throw Error('Imp는 Isc 이하여야 합니다.');return s;}
 const norm=p=>{const a=p.points3[0],b=p.points3[1],c=p.points3[2],u=b.map((v,i)=>v-a[i]),v=c.map((x,i)=>x-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],d=Math.hypot(...n);return n.map(x=>Math.round(x/d*10000)/10000).join('/');};
-export function electricalPanels(r){if(!r?.panels?.length)throw Error('패널 배치를 먼저 생성하세요.');return r.panels.map((p,i)=>{const z=p.zone??0,watts=r.mixed?r.zones[z].kw*1000/r.zones[z].panels:(r.watts??r.kw*1000/r.panels.length);return {id:'PV'+String(i+1).padStart(4,'0'),index:i,zone:z+1,tier:p.tier,watts,group:[z,norm(p),watts.toFixed(3)].join('|'),center:p.points3[0].map((_,j)=>p.points3.reduce((n,q)=>n+q[j],0)/p.points3.length)};});}
+export function electricalPanels(r){
+ if(!r?.panels?.length)throw Error('패널 배치를 먼저 생성하세요.');
+ return r.panels.map((panel,index)=>{
+  const zone=panel.zone??0;
+  const watts=r.mixed?r.zones[zone].kw*1000/r.zones[zone].panels:(r.watts??r.kw*1000/r.panels.length);
+  const points=panel.points3;
+  let center,direction,groupZone=zone;
+  if(Array.isArray(points)&&points.length>=3&&points.every(point=>Array.isArray(point)&&point.length===3&&point.every(Number.isFinite))){
+   center=points[0].map((_,j)=>points.reduce((sum,point)=>sum+point[j],0)/points.length);
+   direction=norm(panel);
+  }else if(!points&&[panel.x,panel.y,panel.w,panel.h].every(Number.isFinite)&&panel.w>0&&panel.h>0){
+   center=[panel.x+panel.w/2,panel.y+panel.h/2];
+   direction='2d';
+   groupZone=String(panel.parcel??zone);
+  }else throw Error('패널 '+(index+1)+'의 배치 좌표를 확인하세요.');
+  return {id:'PV'+String(index+1).padStart(4,'0'),index,zone:zone+1,tier:panel.tier,watts,group:[groupZone,direction,watts.toFixed(3)].join('|'),center};
+ });
+}
 const temp=(v,b,t)=>v===null||b===null||t===null?null:v*(1+b/100*(t-25));
 export function electricalPlan(r,raw={}){const s=electricalSettings(raw),panels=electricalPanels(r),checks=[],strings=[],unassigned=[],groups=new Map();
 const check=(id,actual,limit,op='<=' )=>{checks.push({id,actual,limit,status:actual===null||limit===null?'unknown':(op==='<='?actual<=limit+1e-8:actual>=limit-1e-8)?'pass':'fail',op});};
