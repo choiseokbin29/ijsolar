@@ -310,7 +310,50 @@ function currentPermitSummary(layout,ready){
 }
 export function currentProject(){return structuredClone({schema:'energy-project/1',designModel:'roof-plane/1',data,roofs,draft,active,apiFeatures,placementReady,angleReady,structureConfig,integrity:designIntegrity(layout),permitSummary:currentPermitSummary(layout,placementReady),fields:{...Object.fromEntries(projectFieldIds.map(id=>[id,get(id)?.type==='checkbox'?get(id).checked:get(id)?.value])),mixedZones:!!layout?.mixed}})}
 function applyProject(copy){previousZone=null;data=copy.data;roofs=(copy.roofs||[]).filter(r=>r.confirmed===true&&(r.source==='manual'||r.source==='photo-auto'||(r.source==='api'&&r.apiKey&&r.originalPoints)));draft=copy.draft||[];active=Math.min(Math.max(0,copy.active||0),Math.max(0,roofs.length-1));apiFeatures=copy.apiFeatures||[];renderApiBuildingList();placementReady=!!copy.placementReady&&(copy.fields?.pvMode!=='roof'||roofs.length>0);angleReady=!!copy.angleReady;structureConfig={...defaultStructure,...copy.structureConfig};for(const id of projectFieldIds){const input=get(id),value=copy.fields?.[id];if(!input)continue;if(input.type==='checkbox')input.checked=value===true;else if(value!==undefined)input.value=value;}key=data?JSON.stringify(data.features.map(f=>f.pnu||f.geometry)):'';picking(false);previousZone=get('pvMode').value==='roof'?roofs[active]:data;editor();if(!data){layout=empty();send('solar-layout',layout);get('stepStatus').textContent='주소와 영역을 선택하거나 프로젝트를 불러오세요.';notice('현재 배치 없음 · 프로젝트를 불러오세요.');return;}if(redraw()===false)throw Error(lastLayoutError);}
-export function restoreProject(p){if(restoringProject)throw Error('이미 프로젝트를 복원 중입니다.');if(manualSession||correctionSession)throw Error('영역 지정·보정을 완료하거나 취소한 뒤 복원하세요.');const copy=validateProject(p),before=currentProject(),migrated=!!copy.integrity&&copy.designModel!=='roof-plane/1';if(migrated){for(const r of copy.roofs){if(r.type!=='gable'){const tilt=Number(r.structureSettings?.roofTilt??copy.structureConfig?.roofTilt??0);r.tiltA=tilt;r.tiltB=tilt;}}copy.placementReady=false;copy.angleReady=false;copy.integrity=null;}restoringProject=true;let actual;try{applyProject(copy);actual=designIntegrity(layout);assertIntegrity(copy.integrity,actual);}catch(error){try{applyProject(before);}catch{}throw error;}finally{restoringProject=false;}const result={verified:!!copy.integrity,migrated,integrity:actual,repairedFields:copy.repairedFields||[]};window.dispatchEvent(new CustomEvent('project-restored',{detail:{data:structuredClone(data),...result}}));return result;}
+// JSONB reorders adjustment keys. Reconstruct the cutting editor's original
+// member and field order only when the first fingerprint comparison fails.
+function restoreCutOrder(project){
+ const rank=id=>{
+  const m=/^(?:Z(\d+)-)?([PBC])(\d+)$/.exec(id);
+  return m?[Number(m[1]||0),'PBC'.indexOf(m[2]),Number(m[3])]:null;
+ };
+ let changed=false;
+ function visit(value){
+  if(!value||typeof value!=='object')return;
+  const options=value.cuttingOptions, rows=options?.adjustments;
+  if(rows&&typeof rows==='object'&&!Array.isArray(rows)){
+   const ids=Object.keys(rows);
+   if(ids.length&&ids.every(id=>rank(id)&&rows[id]&&typeof rows[id]==='object'&&!Array.isArray(rows[id]))){
+    ids.sort((a,b)=>{
+     const x=rank(a),y=rank(b);
+     return x[0]-y[0]||x[1]-y[1]||x[2]-y[2];
+    });
+    const ordered=Object.fromEntries(ids.map(id=>{
+     const row=rows[id];
+     const keys=[...new Set(['start','end','signature',...Object.keys(row)])];
+     return [id,Object.fromEntries(keys.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]))];
+    }));
+    if(JSON.stringify(rows)!==JSON.stringify(ordered)){
+     options.adjustments=ordered;
+     changed=true;
+    }
+   }
+  }
+  for(const child of Object.values(value))visit(child);
+ }
+ visit(project.structureConfig);
+ visit(project.roofs);
+ return changed;
+}
+export function restoreProject(p){if(restoringProject)throw Error('이미 프로젝트를 복원 중입니다.');if(manualSession||correctionSession)throw Error('영역 지정·보정을 완료하거나 취소한 뒤 복원하세요.');const copy=validateProject(p),before=currentProject(),migrated=!!copy.integrity&&copy.designModel!=='roof-plane/1';if(migrated){for(const r of copy.roofs){if(r.type!=='gable'){const tilt=Number(r.structureSettings?.roofTilt??copy.structureConfig?.roofTilt??0);r.tiltA=tilt;r.tiltB=tilt;}}copy.placementReady=false;copy.angleReady=false;copy.integrity=null;}restoringProject=true;let actual;try{applyProject(copy);actual=designIntegrity(layout);
+ if(copy.integrity&&copy.integrity.fingerprint!==actual?.fingerprint){
+  const retry=validateProject(p);
+  if(restoreCutOrder(retry)){
+   applyProject(retry);
+   actual=designIntegrity(layout);
+  }
+ }
+ assertIntegrity(copy.integrity,actual);}catch(error){try{applyProject(before);}catch{}throw error;}finally{restoringProject=false;}const result={verified:!!copy.integrity,migrated,integrity:actual,repairedFields:copy.repairedFields||[]};window.dispatchEvent(new CustomEvent('project-restored',{detail:{data:structuredClone(data),...result}}));return result;}
 
 
 const excludeTools=document.createElement('div');excludeTools.className='struct-actions';excludeTools.innerHTML='<button type="button" id="excludeStart">제외 영역 그리기</button><button type="button" id="excludeFinish">제외 영역 확정</button><button type="button" id="excludeCancel">그리기 취소</button><label>저장된 제외 영역<select id="excludeList"></select></label><button type="button" id="excludeDelete">선택 영역 삭제</button><p id="excludeStatus" role="status">용마루·환기구·통로를 피할 범위의 꼭짓점을 지도에서 순서대로 누르세요.</p>';structureUI.root.prepend(excludeTools);
