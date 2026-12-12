@@ -24,30 +24,46 @@ const start = () => {
   roofPane.setAttribute('aria-label', '지붕 면적 계산과 장애물');
   const roofPaneTitle = document.createElement('h3');
   roofPaneTitle.className = 'workbench-pane-title';
-  roofPaneTitle.textContent = '② 지붕 면적 · 경사 적용 · 2D/3D 확인';
+  roofPaneTitle.textContent = '② 지붕과 패널 배치 결과';
   roofPane.append(roofPaneTitle);
   const mapHeading = map.querySelector(':scope > summary');
   if (mapHeading) mapHeading.firstChild.textContent = '① 위성 지도 · 건물 기준선 · 패널 배치';
   workbench.append(map, roofPane, planner);
+  const live=document.createElement('div');
+  live.id='roofLiveCount';live.setAttribute('role','status');
+  const tools=document.createElement('div');
+  tools.id='roofQuickTools';
+  roofPaneTitle.append(live,tools);
   roofPane.append(roof);
-  if (obstacles) roofPane.append(obstacles);
-
-  // The existing calculated comparison and tier table belong with the roof
-  // views they describe. Move their original nodes so their handlers survive.
-  const comparisonDetails = () => {
-    let moved = false;
-    for (const id of ['slComparison', 'slRowsTable']) {
-      const content = planner.querySelector(`#${id}`);
-      const details = content?.closest('details');
-      if (details && details.parentElement !== roofPane) {
-        roofPane.append(details);
-        moved = true;
+  const panels=[];
+  function addTool(label,body){
+    if(!body)return;
+    const button=document.createElement('button');
+    button.type='button';button.textContent=label;
+    button.setAttribute('aria-controls',body.id);
+    button.setAttribute('aria-expanded','false');
+    tools.append(button);
+    const box=document.createElement('div');
+    box.className='roof-tool-box';box.hidden=true;
+    box.append(body);roofPane.insertBefore(box,roof);
+    panels.push({button,box});
+    button.onclick=()=>{
+      const open=box.hidden;
+      for(const entry of panels){
+        entry.box.hidden=entry.box!==box||!open;
+        entry.button.setAttribute('aria-expanded',String(!entry.box.hidden));
       }
-    }
-    return moved;
-  };
-  comparisonDetails();
-
+      roofPane.scrollTop=0;
+      if(!open)return;
+      if(body!==obstacles&&!body.children.length)body.textContent='패널 배치 후 다시 계산하면 결과가 표시됩니다.';
+    };
+  }
+  addTool('장애물·통로 제외',obstacles);
+  for(const [id,label] of [['slComparison','12가지 배치 비교'],['slRowsTable','높이·장수·이격']]){
+    const body=document.getElementById(id),details=body?.closest('details');
+    if(body){addTool(label,body);details?.remove();}
+  }
+  window.dispatchEvent(new Event('roof-count-ready'));
   const stage = planner.querySelector('.studio-stage');
   const stageTitle = document.createElement('h3');
   stageTitle.className = 'workbench-pane-title';
@@ -87,6 +103,17 @@ const start = () => {
 
   const style = document.createElement('style');
   style.textContent = `
+  #solarWorkbench>.workbench-roof-pane>.workbench-pane-title{flex-wrap:wrap;gap:3px;flex:none}
+  #roofLiveCount,#roofQuickTools{order:2;flex:0 0 100%;box-sizing:border-box}
+  #roofLiveCount{clear:both;padding:6px;background:#e5f5ee;color:#064f40;font-size:14px;line-height:1.4;margin:4px 0}
+  #roofQuickTools{display:flex;gap:3px;flex-wrap:wrap}
+  #roofQuickTools button{flex:1 1 auto;font-size:12px;min-height:30px;white-space:nowrap;padding:4px 6px;border:1px solid #297464;background:#f3faf6;color:#125847}
+  #roofQuickTools button[aria-expanded=true]{background:#115947;color:white}
+  #solarWorkbench .roof-tool-box{flex:none;max-height:30vh;overflow:auto;font-size:12px}
+  .roof-tool-box[hidden]{display:none!important}
+  .roof-tool-box table{border-collapse:collapse;min-width:700px;font-size:12px}
+  .roof-tool-box :is(td,th){border:1px solid #bdd6ce;padding:4px;white-space:nowrap}
+
 @media screen {
   #solarWorkbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,180px) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"map controls roof structure" "output output output output";grid-template-rows:minmax(650px,72svh) auto;gap:8px 10px;align-items:stretch;width:100%;min-width:0;margin:6px 0 16px}
   main>.studio-nav{display:flex!important;flex-direction:row;flex-wrap:nowrap;gap:6px;margin:4px 0 8px;padding:6px;background:#123e35;border-radius:8px;overflow-x:auto;scrollbar-width:thin}
