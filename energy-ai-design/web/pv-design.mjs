@@ -29,7 +29,61 @@ get('buildingLookup').textContent='건물 좌표 불러오기';
 get('photoEdit').textContent='확대 사진 준비';get('applyLayout').textContent='패널 배치';
 const expand=document.createElement('button');expand.type='button';expand.textContent='크게 보기';expand.setAttribute('aria-pressed','false');
 get('baseMapControls').append(expand);
-expand.onclick=()=>{const on=mapPanel.classList.toggle('expanded-design');document.body.classList.toggle('design-expanded',on);expand.textContent=on?'돌아가기':'크게 보기';expand.setAttribute('aria-pressed',String(on));window.dispatchEvent(new Event('resize'));};
+const expandedMapStyle=document.createElement('style');
+expandedMapStyle.textContent=`
+body.design-expanded main #solarWorkbench #parcelBaseMap.expanded-design[open],
+body.design-expanded #parcelBaseMap.expanded-design[open]{
+ position:fixed!important;inset:0!important;box-sizing:border-box!important;
+ width:100%!important;height:100dvh!important;max-height:none!important;min-height:0!important;
+ display:block!important;overflow:auto!important;margin:0!important;z-index:1600!important;
+ padding:8px!important;background:white;
+}
+body.design-expanded #parcelBaseMap.expanded-design>.map-stage{
+ height:auto!important;min-height:0!important;max-height:none!important;
+}
+body.design-expanded main #solarWorkbench #parcelBaseMap.expanded-design #baseMapViewport,
+body.design-expanded #parcelBaseMap.expanded-design #baseMapViewport{
+ height:var(--expanded-map-height,calc(100dvh - 170px))!important;
+ min-height:200px!important;max-height:none!important;
+}
+body.design-expanded #parcelBaseMap.expanded-design>summary{display:none!important}
+`;
+document.head.append(expandedMapStyle);
+const expandedViewport=get('baseMapViewport');
+let previousMapScroll=0;
+function sizeExpandedMap(){
+ if(!mapPanel.classList.contains('expanded-design'))return;
+ const offset=expandedViewport.getBoundingClientRect().top-mapPanel.getBoundingClientRect().top+mapPanel.scrollTop;
+ const height=Math.max(200,Math.floor(mapPanel.clientHeight-offset-10));
+ mapPanel.style.setProperty('--expanded-map-height',height+'px');
+}
+const expandedObserver=new ResizeObserver(sizeExpandedMap);
+window.addEventListener('resize',sizeExpandedMap);
+expand.onclick=()=>{
+ const on=!mapPanel.classList.contains('expanded-design');
+ if(on){
+  previousMapScroll=mapPanel.scrollTop;
+  const tools=get('mapExtraTools');
+  if(tools)tools.open=false;
+  mapPanel.open=true;
+ }
+ mapPanel.classList.toggle('expanded-design',on);
+ document.body.classList.toggle('design-expanded',on);
+ expand.textContent=on?'돌아가기':'크게 보기';
+ expand.setAttribute('aria-pressed',String(on));
+ if(on){
+  mapPanel.scrollTop=0;
+  for(const el of [mapPanel,get('placementDock'),get('mapEditActions'),get('manualRoofPanel')])if(el)expandedObserver.observe(el);
+  sizeExpandedMap();
+ }else{
+  expandedObserver.disconnect();
+  mapPanel.style.removeProperty('--expanded-map-height');
+  mapPanel.scrollTop=previousMapScroll;
+ }
+ window.dispatchEvent(new Event('resize'));
+ requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));
+};
+
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mapPanel.classList.contains('expanded-design'))expand.click()});
 const settings=document.createElement('details');settings.id='designSettings';settings.innerHTML='<summary>선 표시 · 방향 · 패널 설정</summary>';
 host.prepend(settings);
