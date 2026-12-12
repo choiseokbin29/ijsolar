@@ -446,8 +446,9 @@ async function permitDesignIdentity(plantId,design,panels){
 const plantLinkParams=new URLSearchParams(location.search);
 const plantLinkNonce=plantLinkParams.get('plantSession');
 const plantHubOrigin='https://taehaengseo.vercel.app';
-if(plantLinkNonce&&window.opener){
- const hub=window.opener;
+const plantHubWindow=window.parent!==window?window.parent:window.opener;
+if(plantLinkNonce&&plantHubWindow){
+ const hub=plantHubWindow;
  const panel=document.createElement('section');
  panel.className='struct-actions';
  panel.innerHTML='<strong data-plant-name>태행서 발전소</strong><button type="button" disabled>이 발전소에 설계 저장</button><p role="status">발전소를 불러오는 중입니다.</p>';
