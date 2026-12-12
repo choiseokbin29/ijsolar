@@ -735,6 +735,7 @@ if(plantLinkNonce&&plantHost){
  const trigger=()=>{if(!button.disabled)button.onclick(true);};
  proceed.onclick=trigger;
  window.addEventListener('plant-save-review',trigger);
+ let trialOnly=false;
  let activePlant,plantAddress='',registeredSite=null,reviewRequired=false,reviewRevision=null;
  const clean=v=>String(v||'').replace(/\s+/g,'');
  function sameSite(design){
@@ -828,7 +829,31 @@ if(plantLinkNonce&&plantHost){
      const offer=document.createElement('button');
      offer.type='button';offer.id='usePlantModule';
      offer.textContent='태행서 '+fks.module+' · '+fks.watts+'W · '+fks.width+'×'+fks.length+'mm 적용';
+     if(reviewRequired)offer.textContent+=' · 원본과 분리한 사본 시험';
      offer.onclick=()=>{
+      if(reviewRequired&&activePlant===message.id&&!trialOnly){
+       if(!confirm('세부 설계가 일치하지 않습니다. 현재 화면 대신 저장된 조건으로 시험 사본을 열까요? 이 창에서는 발전소 저장과 서류 전송을 막습니다.'))return;
+       try{
+        const trial=validateProject(message.design);
+        if(trial.identity?.plantId!==activePlant||!sameSite(trial)||trial.fields.mixedZones||!trial.placementReady)throw Error('발전소와 단일 배치를 확인하세요.');
+        for(const k of ['identity','permitSummary','permitElectrical','permitElectricalAttachment','siteTransfer','integrity'])delete trial[k];
+        const product={...ksTemplate('panel'),manufacturer:ks.maker,model:ks.model,source:'태행서 KS',revision:ks.code,spec:{widthMm:fks.width,lengthMm:fks.length,watts:fks.watts,voc:fks.ksVoc,vmp:fks.voltage,isc:fks.ksIsc,imp:fks.ksImp}};
+        const {productPanelFields,...patch}=ksPatch(product,trial.structureConfig);
+        Object.assign(trial.fields,productPanelFields);
+        Object.assign(trial.structureConfig,patch);
+        const roof=trial.roofs[trial.active||0];
+        if(roof){
+         roof.structureFields={...roof.structureFields,...productPanelFields};
+         roof.structureSettings={...roof.structureSettings,...patch};
+        }
+        restoreProject(trial);
+        trialOnly=true;
+        button.disabled=proceed.disabled=offer.disabled=true;
+        panel.querySelector('[data-plant-name]').textContent+=' · 시험 사본 (발전소 저장 차단)';
+        status.textContent='시험 사본 · 원본 대조 실패 · '+fks.watts+'W 재계산 '+(layout?.panels?.length||0)+'장 · 원본 유지 · 종료 후 다시 열어 주세요.';
+       }catch(err){status.textContent='사본 시험 중단 · '+err.message;}
+       return;
+      }
       if(activePlant!==message.id||!layout?.structure||layout.mixed||reviewRequired){notice(reviewRequired?'원본 대조 실패 · 제품 적용 보류':layout?.mixed?'혼합 배치 · 구역별 규격 확인 필요':'단일 구조 배치 후 적용하세요.');return;}
       if(!confirm('모듈 변경으로 수량과 배치가 달라질 수 있습니다. 다시 계산할까요?'))return;
       try{
@@ -868,6 +893,7 @@ if(plantLinkNonce&&plantHost){
   }
  });
  button.onclick=async action=>{
+  if(trialOnly){status.textContent='시험 사본은 발전소에 저장할 수 없습니다.';return;}
   wantReview=action===true;
   if(hub.closed){status.textContent='태행서 화면을 열고 발전소를 다시 선택하세요.';return;}
   try{
