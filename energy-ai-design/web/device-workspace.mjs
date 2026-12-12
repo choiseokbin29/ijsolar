@@ -92,6 +92,33 @@ function compactMapTools(){
  settings.addEventListener('toggle',()=>{if(settings.open)more.open=false;});more.addEventListener('toggle',()=>{if(more.open)settings.open=false;});
  // Both help and full-screen controls remain available in the compact menu.
  const bar=document.querySelector('#parcelBaseMap .device-workspace-bar');if(bar)content.prepend(bar);
+ const fold=document.createElement('button');
+ fold.type='button';
+ fold.id='mapToolsFold';
+ fold.textContent='도구·후보 접기 ▲';
+ fold.setAttribute('aria-controls','mapExtraTools');
+ content.prepend(fold);
+ function closeTools(returnFocus=false){
+  more.open=false;
+  if(returnFocus)summary.focus({preventScroll:true});
+ }
+ fold.onclick=()=>closeTools(true);
+ more.addEventListener('toggle',()=>{
+  summary.textContent=more.open?'도구·후보 접기 ▲':'도구·후보 ▼';
+  if(more.open)content.scrollTop=0;
+ });
+ byId('buildingList').addEventListener('click',event=>{
+  if(event.target.closest('button'))closeTools();
+ });
+ document.addEventListener('click',event=>{
+  if(more.open&&!more.contains(event.target))closeTools();
+ },true);
+ window.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!more.open)return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeTools(true);
+ },true);
  const settingsSummary=settings.querySelector('summary');const shortSettings=()=>{if(settingsSummary.textContent!=='규격·각도'){settingsSummary.title=settingsSummary.textContent;settingsSummary.textContent='규격·각도';}};shortSettings();new MutationObserver(shortSettings).observe(settingsSummary,{childList:true,characterData:true,subtree:true});
  const css=document.createElement('style');css.textContent=`
  #parcelBaseMap #placementDock{padding:3px 0!important;container-type:inline-size}
@@ -104,6 +131,7 @@ function compactMapTools(){
  #parcelBaseMap #placementDock #placementSettings>summary,#mapExtraTools>summary,#mapBuildingSelect{box-sizing:border-box;display:block;width:100%;height:27px;min-height:27px!important;margin:0!important;padding:5px!important;font:12px system-ui!important;line-height:16px!important;background:#edf5f1;border:1px solid #c1d7cc;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
  #placementSettings>.placement-fields,#mapExtraTools>.map-extra-content{position:absolute!important;left:0;right:0;top:31px;z-index:40;max-height:280px;overflow:auto;box-sizing:border-box;padding:8px!important;background:white;border:1px solid #aac8b9;border-radius:6px;box-shadow:0 5px 16px #153e3930}
  #placementSettings:not([open])>.placement-fields,#mapExtraTools:not([open])>.map-extra-content{display:none!important}
+ #mapExtraTools #mapToolsFold{position:sticky;top:0;z-index:3;display:block;width:100%;min-height:32px;margin:0 0 5px;padding:5px 10px;background:#125a4b;color:white;border:0;border-radius:4px;cursor:pointer;font-weight:700}
  #mapExtraTools p{font-size:12px!important;line-height:1.35!important;margin:5px 0!important}
  #mapExtraTools #roofScenarioReview{padding:0;border:0}#mapExtraTools .device-workspace-bar{margin:0!important}
  `;document.head.append(css);return true;
