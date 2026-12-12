@@ -633,7 +633,39 @@ if(plantLinkNonce&&plantHost){
  panel.innerHTML='<strong data-plant-name>태행서 발전소</strong><button type="button" disabled>이 발전소에 설계 저장</button><p role="status">발전소를 불러오는 중입니다.</p>';
  get('lookupPanel').before(panel);
  const button=panel.querySelector('button'), status=panel.querySelector('[role=status]');
- let activePlant;
+ let activePlant,plantAddress='',registeredSite=null,reviewRequired=false,reviewRevision=null;
+ const clean=v=>String(v||'').replace(/\s+/g,'');
+ function sameSite(design){
+  const site=design?.data;
+  if(!site?.features?.length)return false;
+  const expected=clean(plantAddress);
+  if(!expected)return true;
+  const aliases=[site.roadAddress,site.parcelAddress].filter(Boolean);
+  if(!aliases.length)aliases.push(design.fields?.query);
+  if(aliases.some(v=>clean(v)===expected||(/[가-힣]/.test(expected)&&String(v||'').split(/\s+/).some((_,i,words)=>words.slice(i).join('')===expected))))return true;
+  const ids=d=>(d?.features||[]).map(f=>f.pnu).filter(Boolean).sort();
+  const original=ids(registeredSite),next=ids(site);
+  return original.length>0&&original.length===registeredSite.features.length&&next.length===site.features.length&&JSON.stringify(original)===JSON.stringify(next);
+ }
+ function offerBackup(){
+  for(const key of ['energy-project-autosave-v1','energy-project-autosave-v1-backup']){
+   try{
+    const saved=JSON.parse(localStorage.getItem(key)||'null')?.project;
+    if(!plantAddress||!sameSite(saved)||!saved.integrity||saved.integrity.fingerprint===currentProject().integrity?.fingerprint)continue;
+    const recover=document.createElement('button');
+    recover.type='button';
+    recover.textContent='이전 기기 저장본 불러오기 ('+(saved.integrity.summary?.panels??'?')+'장)';
+    recover.onclick=()=>{
+     try{
+      restoreProject(saved);
+      status.textContent='기기 저장본을 열었습니다. 주소와 수량을 확인한 뒤 저장하세요.';
+      recover.remove();
+     }catch(e){status.textContent='기기 저장본을 열지 못했습니다. '+e.message;}
+    };
+    panel.append(recover);break;
+   }catch{}
+  }
+ }
  let saveTimeout;
  const tellHub=(type,fields={})=>hub.postMessage({type,nonce:plantLinkNonce,...fields},plantHubOrigin);
  window.addEventListener('message',event=>{
@@ -642,9 +674,30 @@ if(plantLinkNonce&&plantHost){
   if(message.type==='plant-open'&&!activePlant){
    try{
     panel.querySelector('[data-plant-name]').textContent=message.name;
-    if(message.design){
-     const result=restoreProject(message.design);
-     status.textContent=result.migrated?'이전 설계 조건을 불러왔습니다. 패널을 다시 배치하세요.':'저장된 설계를 불러왔습니다.';
+    const summary=message.design?.schema==='energy-layout-summary/1'?message.design:null;
+    plantAddress=message.address||summary?.building||message.design?.fields?.query||'';
+    panel.querySelector('[data-plant-name]').textContent=[message.name,plantAddress].filter(Boolean).join(' · ');
+    if(summary){
+     get('clearLookup').click();
+     get('query').value=plantAddress;
+     get('pvMode').value='roof';
+     status.textContent='예비 배치 '+(summary.panel_count??'?')+'장 · 건물선이 없습니다. 주소를 확인하고 건물 설계 후 패널을 배치하거나 프로젝트 JSON을 불러오세요.';
+    }else if(message.design){
+     try{
+      const result=restoreProject(message.design);
+      status.textContent=result.migrated?'이전 설계 조건을 불러왔습니다. 패널을 다시 배치하세요.':'저장된 설계를 불러왔습니다.';
+     }catch(error){
+      if(!error.message.startsWith('저장본과 재계산 결과가 다릅니다.'))throw error;
+      const draftCopy=validateProject(message.design);
+      draftCopy.placementReady=false;
+      draftCopy.angleReady=false;
+      draftCopy.integrity=null;
+      for(const key of ['identity','permitSummary','permitElectrical','permitElectricalAttachment'])delete draftCopy[key];
+      restoreProject(draftCopy);
+      reviewRequired=true;
+      status.textContent='저장본 '+(message.design.integrity?.summary?.panels??'?')+'장과 재계산 결과가 달라 주소와 설계 조건만 열었습니다. 작업 파일을 불러오거나 패널을 재배치하세요. 원본은 유지됩니다.';
+     }
+     registeredSite=message.design.data;
     }else{
      get('clearLookup').click();
      get('query').value=message.address||'';
@@ -652,11 +705,19 @@ if(plantLinkNonce&&plantHost){
      status.textContent=message.address?'등록 주소에서 설계를 시작합니다.':'설계할 현장 주소를 입력하세요.';
     }
     activePlant=message.id;
+    if(summary||reviewRequired){
+     const loadFile=document.createElement('button');
+     loadFile.type='button';loadFile.textContent='작업 JSON 불러오기';
+     loadFile.onclick=()=>get('projectLoadFile')?.click();
+     panel.append(loadFile);
+    }
+    offerBackup();
     button.disabled=false;
    }catch(error){status.textContent='설계 복원 실패 · '+error.message;}
   }
   if(message.type==='plant-result'){
    clearTimeout(saveTimeout);
+   if(!message.error)reviewRequired=false;
    status.textContent=message.error||'태행서에 설계를 저장했습니다.';
    button.disabled=!activePlant;
   }
@@ -667,7 +728,17 @@ if(plantLinkNonce&&plantHost){
    const {designRevision}=await import('./design-state.mjs');
    const revision=designRevision();
    const design=currentProject();
-   if(!design.data?.features?.length||!design.placementReady){status.textContent='주소를 조회하고 패널을 배치한 뒤 저장하세요.';return;}
+   if(projectRestoring()){status.textContent='건물선 편집을 완료하거나 취소한 뒤 저장하세요.';return;}
+   if(design.data?.features?.length&&!sameSite(design)){
+    status.textContent='저장 중단 · 등록 주소 '+plantAddress+'와 현재 설계 주소가 다릅니다. 프로젝트 전체 저장으로 파일을 받은 뒤 해당 발전소에서 불러오세요.';return;
+   }
+   if(!design.data?.features?.length||!design.placementReady||!layout?.panels?.length){status.textContent='주소를 조회하고 패널을 배치한 뒤 저장하세요.';return;}
+   if(reviewRequired&&reviewRevision!==revision){
+    reviewRevision=revision;
+    status.textContent='현재 배치 '+layout.panels.length+'장으로 기존 저장본을 교체하려면 주소와 장수를 확인 후 저장을 한 번 더 누르세요.';
+    return;
+   }
+   reviewRevision=null;
    button.disabled=true;
    status.textContent='태행서에 설계를 저장하는 중입니다.';
    const {currentElectricalResult}=await import('./electrical-plan.mjs');
