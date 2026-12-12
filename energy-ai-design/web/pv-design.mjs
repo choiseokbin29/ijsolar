@@ -1,3 +1,4 @@
+import {productTemplate as ksTemplate,productPatch as ksPatch} from './product-library.mjs';
 import {confirmedRoofHoles,ridgeExclusion} from './roof-obstacles.mjs';
 import {buildingLookupDiagnostics} from './building-parcel.mjs';
 import {automaticShadowSettings} from './shadow-row-packing.mjs';
@@ -793,6 +794,7 @@ if(plantLinkNonce&&plantHost){
         if(!info||layout!==savedPlan)return;
         const copyButton=document.createElement('button');
         copyButton.type='button';copyButton.textContent='저장본 대조 후 서류로';
+        copyButton.dataset.originalReview='true';
         copyButton.onclick=()=>{
          if(layout!==savedPlan||projectRestoring()){status.textContent='배치가 변경됐습니다. 저장 후 서류로를 이용하세요.';return;}
          tellHub('plant-checked-review',{info});
@@ -821,6 +823,23 @@ if(plantLinkNonce&&plantHost){
      status.textContent=message.address?'등록 주소에서 설계를 시작합니다.':'설계할 현장 주소를 입력하세요.';
     }
     activePlant=message.id;
+    const ks=message.equipment, fks=ks?.fields;
+    if(fks?.module&&[fks.width,fks.length,fks.watts].every(x=>Number.isFinite(+x)&&+x>0)){
+     const offer=document.createElement('button');
+     offer.type='button';offer.id='usePlantModule';
+     offer.textContent='태행서 '+fks.module+' · '+fks.watts+'W · '+fks.width+'×'+fks.length+'mm 적용';
+     offer.onclick=()=>{
+      if(activePlant!==message.id||!layout?.structure||layout.mixed||reviewRequired){notice(reviewRequired?'원본 대조 실패 · 제품 적용 보류':layout?.mixed?'혼합 배치 · 구역별 규격 확인 필요':'단일 구조 배치 후 적용하세요.');return;}
+      if(!confirm('모듈 변경으로 수량과 배치가 달라질 수 있습니다. 다시 계산할까요?'))return;
+      try{
+       const product={...ksTemplate('panel'),manufacturer:ks.maker,model:ks.model,source:'태행서 KS',revision:ks.code,spec:{widthMm:fks.width,lengthMm:fks.length,watts:fks.watts,voc:fks.ksVoc,vmp:fks.voltage,isc:fks.ksIsc,imp:fks.ksImp}};
+       window.dispatchEvent(new CustomEvent('apply-product-selection',{detail:ksPatch(product,structureConfig)}));
+       panel.querySelector('[data-original-review]')?.remove();
+       status.textContent=get('pvStats').textContent;
+      }catch(error){notice(error.message);}
+     };
+     panel.append(offer);
+    }
     button.textContent=message.local?'이 기기에 설계 저장':'이 발전소에 설계 저장';
     proceed.disabled=false;
     if(summary||reviewRequired){
