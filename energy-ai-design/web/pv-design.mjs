@@ -412,7 +412,10 @@ export function restoreProject(p){if(restoringProject)throw Error('이미 프로
    actual=designIntegrity(layout);
   }
  }
- assertIntegrity(copy.integrity,actual);}catch(error){try{applyProject(before);}catch{}throw error;}finally{restoringProject=false;}const result={verified:!!copy.integrity,migrated,integrity:actual,repairedFields:copy.repairedFields||[]};window.dispatchEvent(new CustomEvent('project-restored',{detail:{data:structuredClone(data),...result}}));return result;}
+ try{assertIntegrity(copy.integrity,actual);}catch(err){
+   err.recalculatedPanels=actual?.summary?.panels;
+   throw err;
+  }}catch(error){try{applyProject(before);}catch{}throw error;}finally{restoringProject=false;}const result={verified:!!copy.integrity,migrated,integrity:actual,repairedFields:copy.repairedFields||[]};window.dispatchEvent(new CustomEvent('project-restored',{detail:{data:structuredClone(data),...result}}));return result;}
 
 
 const excludeTools=document.createElement('div');excludeTools.className='struct-actions';excludeTools.innerHTML='<button type="button" id="excludeStart">제외 영역 그리기</button><button type="button" id="excludeFinish">제외 영역 확정</button><button type="button" id="excludeCancel">그리기 취소</button><label>저장된 제외 영역<select id="excludeList"></select></label><button type="button" id="excludeDelete">선택 영역 삭제</button><p id="excludeStatus" role="status">용마루·환기구·통로를 피할 범위의 꼭짓점을 지도에서 순서대로 누르세요.</p>';structureUI.root.prepend(excludeTools);
@@ -655,14 +658,38 @@ function siteTransfer(design,result){
    const sign=Math.sign(z[0][2]-z[3][2]);
    if(!sign)continue;
    const degrees=Math.atan2((b[0]-a[0])*sign,(b[1]-a[1])*sign)*180/Math.PI;
-   if(Number.isFinite(degrees))directions.add(Math.round((degrees+360)*100)/100%360);
+   if(Number.isFinite(degrees))directions.add((Math.round((degrees+360)*100)%36000)/100);
   }
   return {roof:mode==='roof'?(zone.roofIndex??design.active):null,panels:zone.panels.length,kw:zone.kw,
    panelArea:zone.structure?.panelArea,azimuths:[...directions],layoutMode:cfg.layoutMode,
    minZ:valid?elevations.reduce((a,b)=>Math.min(a,b),Infinity):null,
    maxZ:valid?elevations.reduce((a,b)=>Math.max(a,b),-Infinity):null};
  });
+ // In a 2D-only project panel.roof is the original roof index, not the active tab.
+ if(mode==='roof'&&!result.structure&&!result.mixed){
+  const byRoof=new Map();
+  for(const p of result.panels){
+   if(!Number.isInteger(p.roof)||!design.roofs[p.roof])return null;
+   byRoof.set(p.roof,(byRoof.get(p.roof)||0)+1);
+  }
+  const watts=Number(design.fields.pvWatts);
+  if(!(watts>0)||Math.abs(result.kw-result.panels.length*watts/1000)>.001)return null;
+  blocks.splice(0,blocks.length,...Array.from(byRoof,([roof,panels])=>({roof,panels,kw:panels*watts/1000,azimuths:[],minZ:null,maxZ:null})));
+ }
  return {schema:'energy-site/1',revision:design.identity.layoutRevision,preparedAt:new Date().toISOString(),faces,blocks};
+}
+// Verify the saved revision before offering a read-only handoff.
+async function verifiedSiteCopy(id,d,result,plan){
+ if(!d.placementReady||!plan.panels?.length||result.migrated)return null;
+ const revision=d.identity?.layoutRevision||d.integrity?.fingerprint;
+ if(!revision)return null;
+ if(d.identity?.layoutRevision){
+  const computed=await permitDesignIdentity(id,d,plan.panels);
+  if(d.identity.plantId!==id||computed.layoutRevision!==revision)throw Error('저장된 배치 개정과 재계산 결과가 다릅니다.');
+ }else if(!result.verified)return null;
+ const info=siteTransfer({...d,identity:{layoutRevision:revision}},plan);
+ info.preparedAt=d.siteTransfer?.revision===revision?d.siteTransfer.preparedAt:null;
+ return info;
 }
 export async function preparePlantDesign(activePlant,design,revision){
  const {designRevision}=await import('./design-state.mjs');
@@ -760,7 +787,21 @@ if(plantLinkNonce&&plantHost){
     }else if(message.design){
      try{
       const result=restoreProject(message.design);
-      status.textContent=result.migrated?'이전 설계 조건을 불러왔습니다. 패널을 다시 배치하세요.':'저장된 설계를 불러왔습니다.';
+      if(!result.migrated&&message.readOnlyReview){
+       const savedPlan=layout;
+       verifiedSiteCopy(message.id,message.design,result,savedPlan).then(info=>{
+        if(!info||layout!==savedPlan)return;
+        const copyButton=document.createElement('button');
+        copyButton.type='button';copyButton.textContent='저장본 대조 후 서류로';
+        copyButton.onclick=()=>{
+         if(layout!==savedPlan||projectRestoring()){status.textContent='배치가 변경됐습니다. 저장 후 서류로를 이용하세요.';return;}
+         tellHub('plant-checked-review',{info});
+        };
+        panel.append(copyButton);
+        status.textContent='저장본 대조 일치 · '+savedPlan.panels.length+'장 · 수정 없이 서류로 이동할 수 있습니다.';
+       }).catch(err=>{status.textContent='배치 대조 실패 · '+err.message;});
+      }
+      status.textContent=result.migrated?'이전 설계 조건을 불러왔습니다. 패널을 다시 배치하세요.':result.verified?'저장된 설계를 불러왔습니다.':'저장된 설계를 열었습니다. 원본 대조 여부를 확인하세요.';
      }catch(error){
       if(!error.message.startsWith('저장본과 재계산 결과가 다릅니다.'))throw error;
       const draftCopy=validateProject(message.design);
@@ -770,7 +811,7 @@ if(plantLinkNonce&&plantHost){
       for(const key of ['identity','permitSummary','permitElectrical','permitElectricalAttachment'])delete draftCopy[key];
       restoreProject(draftCopy);
       reviewRequired=true;
-      status.textContent='저장본 '+(message.design.integrity?.summary?.panels??'?')+'장과 재계산 결과가 달라 주소와 설계 조건만 열었습니다. 작업 파일을 불러오거나 패널을 재배치하세요. 원본은 유지됩니다.';
+      status.textContent='원본 대조 실패 · 저장 '+(message.design.integrity?.summary?.panels??'?')+'장 / 재계산 '+(error.recalculatedPanels??'?')+'장 · 세부 설계가 일치하지 않아 원본 덮어쓰기를 보류했습니다. 주소와 설계 조건만 열었습니다. 작업 JSON을 불러오거나 재배치 후 비교하세요.';
      }
      registeredSite=message.design.data;
     }else{
@@ -824,6 +865,7 @@ if(plantLinkNonce&&plantHost){
     status.textContent='현재 배치 '+layout.panels.length+'장으로 기존 저장본을 교체하려면 주소와 장수를 확인 후 저장을 한 번 더 누르세요.';
     return;
    }
+   if(reviewRequired&&!confirm('원본 대조에 실패한 설계입니다. 재배치한 현재 설계로 저장본을 교체하시겠습니까?')){reviewRevision=null;return;}
    reviewRevision=null;
    button.disabled=proceed.disabled=true;
    status.textContent='태행서에 설계를 저장하는 중입니다.';
