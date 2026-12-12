@@ -634,11 +634,42 @@ get('mapRestart').onclick=()=>{
 for(const type of ['parcel-plan','parcel-plan-clear','project-restored'])window.addEventListener(type,()=>{lastOutline=null;editNote('');});
 window.addEventListener('site-map-point',()=>{if(drawing&&draft.length)editNote(draft.length+'점 지정 · 다음 모서리를 누르세요.');});
 
+// Keep only scalar geometry results for the administrative handoff.
+function siteTransfer(design,result){
+ const mode=design.fields.pvMode;
+ const zones=result.mixed?result.zonePlans:[result];
+ const faces=[];
+ if(mode==='roof')design.roofs.forEach((roof,i)=>{
+  if(!roof.confirmed)return;
+  const surfaces=roofAssembly(roof).surfaces;
+  faces.push({roof:i,horizontal:surfaces.reduce((a,b)=>a+b.horizontalArea,0),slope:surfaces.reduce((a,b)=>a+b.slopeArea,0)});
+ });
+ const blocks=zones.map(zone=>{
+  const cfg=zone.structure?.cfg||{};
+  const elevations=zone.panels.flatMap(p=>(p.points3||[]).map(q=>q[2]));
+  const valid=elevations.length===zone.panels.length*4&&elevations.length>0&&elevations.every(Number.isFinite);
+  const directions=new Set();
+  for(const p of zone.panels){
+   const a=p.points?.[0],b=p.points?.[3],z=p.points3;
+   if(!a||!b||!z?.[3])continue;
+   const sign=Math.sign(z[0][2]-z[3][2]);
+   if(!sign)continue;
+   const degrees=Math.atan2((b[0]-a[0])*sign,(b[1]-a[1])*sign)*180/Math.PI;
+   if(Number.isFinite(degrees))directions.add(Math.round((degrees+360)*100)/100%360);
+  }
+  return {roof:mode==='roof'?(zone.roofIndex??design.active):null,panels:zone.panels.length,kw:zone.kw,
+   panelArea:zone.structure?.panelArea,azimuths:[...directions],layoutMode:cfg.layoutMode,
+   minZ:valid?elevations.reduce((a,b)=>Math.min(a,b),Infinity):null,
+   maxZ:valid?elevations.reduce((a,b)=>Math.max(a,b),-Infinity):null};
+ });
+ return {schema:'energy-site/1',revision:design.identity.layoutRevision,preparedAt:new Date().toISOString(),faces,blocks};
+}
 export async function preparePlantDesign(activePlant,design,revision){
  const {designRevision}=await import('./design-state.mjs');
  if(projectRestoring()||!design.placementReady||!layout?.panels?.length||!design.permitSummary)throw Error('건물선 편집을 완료하고 패널을 배치하세요.');
    const {currentElectricalResult}=await import('./electrical-plan.mjs');
    design.identity=await permitDesignIdentity(activePlant,design,layout?.panels||[]);
+   design.siteTransfer=siteTransfer(design,layout);
    if(designRevision()!==revision)throw Error('설계가 변경됐습니다. 다시 저장하세요.');
    const electrical=currentElectricalResult(revision);
    if(electrical){
