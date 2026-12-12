@@ -174,7 +174,9 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
       const corners=(p.points||[[p.x,p.y],[p.x+p.w,p.y],[p.x+p.w,p.y+p.h],[p.x,p.y+p.h]]).map(point=>project(world(point)));
       solar.push(svgElement('path',{d:corners.map((p,i)=>(i?'L':'M')+p.join(',')).join(' ')+' Z',fill,stroke,'fill-opacity':solarLayout.opacity??.45,'stroke-width':'.7'}));
     }
-    for(const ring of [...visible.regions,...(visible.draft.length?[visible.draft]:[])]){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polyline',{points:[...pts,...(ring.length>2?[pts[0]]:[])].map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ff546b','stroke-width':2}));for(const [cx,cy]of pts)solar.push(svgElement('circle',{cx,cy,r:4,fill:'#ff546b',stroke:'white'}));}
+    for(const ring of [...visible.regions,...(visible.draft.length?[visible.draft]:[])]){
+      const editing=ring===visible.draft||solarLayout.outlineEditing===true;
+      const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polyline',{points:[...pts,...(ring.length>2?[pts[0]]:[])].map(p=>p.join(',')).join(' '),fill:'none',stroke:editing?'#ff546b':'#ffffff','stroke-width':editing?2:1.5}));if(editing)for(const [cx,cy]of pts)solar.push(svgElement('circle',{cx,cy,r:4,fill:'#ff546b',stroke:'white'}));}
     if(solarLayout.mode==='roof')for(const [ri,ring]of visible.regions.entries())for(let j=0;j<ring.length;j++){const a=ring[j],b=ring[(j+1)%ring.length],p=project(world([(a[0]+b[0])/2,(a[1]+b[1])/2])),m=solarLayout.measurements?.[ri*4+j],value=m?.slope??Math.hypot(a[0]-b[0],a[1]-b[1]);const label=svgElement('text',{x:p[0],y:p[1]-6,fill:'#ffffff',stroke:'#12362f','stroke-width':3,'paint-order':'stroke','text-anchor':'middle','font-size':13});label.textContent=value.toFixed(2)+'m';solar.push(label);}
     for(const [index,ring] of visible.candidates.entries()){const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polygon',{points:pts.map(p=>p.join(',')).join(' '),fill:'transparent',stroke:'#ffd157','stroke-width':2,'stroke-dasharray':'5 4','pointer-events':'none','aria-label':'건물 '+(index+1)+' 선택'}));}
     for(const o of solarLayout.obstacles||[]){const pts=o.points.map(p=>project(world(p)));solar.push(svgElement('polygon',{'data-obstacle':o.confirmed?'confirmed':'candidate',points:pts.map(p=>p.join(',')).join(' '),fill:o.confirmed?'#e65445':'#ffc34c','fill-opacity':'.35',stroke:o.confirmed?'#b82917':'#d58b00','stroke-width':2,'stroke-dasharray':o.confirmed?'':'5 3','pointer-events':'none'}));}
@@ -597,7 +599,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelMapGesture()});
 
   function roofControlAt(event){
-    if(solarLayout.editableRoof===false||solarLayout.mode!=='roof'||!buildingLines||mapControl(event.target))return -1;
+    if(solarLayout.editableRoof!==true||solarLayout.mode!=='roof'||!buildingLines||mapControl(event.target))return -1;
     const box=viewport.getBoundingClientRect(),size=256*2**zoom,proj=pixelProjection(size,center[0]*size-viewport.clientWidth/2,center[1]*size-viewport.clientHeight/2);
     let nearest=event.pointerType==='touch'?30:22,index=-1;
     (solarLayout.controlPoints||[]).forEach((p,i)=>{const q=proj(world(p)),distance=Math.hypot(q[0]-(event.clientX-box.left-viewport.clientLeft),q[1]-(event.clientY-box.top-viewport.clientTop));if(distance<nearest){nearest=distance;index=i;}});
