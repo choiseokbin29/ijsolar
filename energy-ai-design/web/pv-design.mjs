@@ -446,8 +446,9 @@ async function permitDesignIdentity(plantId,design,panels){
 const plantLinkParams=new URLSearchParams(location.search);
 const plantLinkNonce=plantLinkParams.get('plantSession');
 const plantHubOrigin='https://taehaengseo.vercel.app';
-if(plantLinkNonce&&window.opener){
- const hub=window.opener;
+const plantHost=window.parent!==window?window.parent:window.opener;
+if(plantLinkNonce&&plantHost){
+ const hub=plantHost;
  const panel=document.createElement('section');
  panel.className='struct-actions';
  panel.innerHTML='<strong data-plant-name>태행서 발전소</strong><button type="button" disabled>이 발전소에 설계 저장</button><p role="status">발전소를 불러오는 중입니다.</p>';
@@ -513,5 +514,6 @@ if(plantLinkNonce&&window.opener){
    saveTimeout=setTimeout(()=>{button.disabled=false;status.textContent='저장 확인을 받지 못했습니다. 태행서 창을 확인하세요.';},15000);
   }catch(error){button.disabled=false;status.textContent=error.message;}
  };
- window.addEventListener('load',()=>setTimeout(()=>tellHub('plant-ready'),0),{once:true});
+ if(document.readyState==='complete')tellHub('plant-ready');
+ else window.addEventListener('load',()=>tellHub('plant-ready'),{once:true});
 }
