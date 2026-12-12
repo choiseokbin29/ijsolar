@@ -190,6 +190,25 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
       solar.push(svgElement('circle',{cx,cy,r:highlight?10:7,fill:highlight?'#ffd65a':'#ff344e',stroke:'white','stroke-width':2,'data-roof-control':i,'aria-label':'처마선 모서리 '+(i+1)}));
       if(highlight){const label=svgElement('text',{x:cx+15,y:cy-15,fill:'#fff',stroke:'#142e31','stroke-width':4,'paint-order':'stroke','font-size':15,'pointer-events':'none'});label.textContent=(i+1)+'번 점 · 끌어서 이동';solar.push(label);}
     }
+    // Draft vertices are projected metres. Only label segments the user has drawn.
+    for(let i=1;i<visible.draft.length;i++){
+      const a=visible.draft[i-1],b=visible.draft[i];
+      const metres=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(!Number.isFinite(metres)||!metres)continue;
+      const [ax,ay]=project(world(a)),[bx,by]=project(world(b));
+      const vertical=Math.abs(by-ay)>Math.abs(bx-ax);
+      const last=i===visible.draft.length-1;
+      const x=(ax+bx)/2,y=(ay+by)/2;
+      const label=svgElement('text',{
+        x:vertical?x+(x+75<width?12:-12):x,y:y+(vertical?5:y<27?22:-10),
+        'text-anchor':vertical?(x+75<width?'start':'end'):'middle',
+        'font-size':last?16:14,'font-weight':700,fill:last?'#fff49e':'#fff',
+        stroke:'#122b30','stroke-width':4,'stroke-linejoin':'round','paint-order':'stroke',
+        'pointer-events':'none','data-draft-length':i
+      });
+      label.textContent=metres.toFixed(2)+' m';
+      solar.push(label);
+    }
     if(solarLayout.structure)for(const block of solarLayout.structure.blocks){const points=block.shadowWorld.map(q=>project(world(q)));solar.unshift(svgElement('polygon',{points:points.map(q=>q.join(',')).join(' '),fill:'#8564bc','fill-opacity':'.2',stroke:'#8564bc','stroke-width':1,'pointer-events':'none'}));}
     boundary.replaceChildren(...halos,...paths,...solar,...dots);emitCursor();
     drawGps();
