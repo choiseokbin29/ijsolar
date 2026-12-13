@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {electricalPlan,electricalSettings} from '../web/electrical-plan.mjs';
+import {arrayOverlay} from '../web/array-overlay.mjs';
+// Virtual module/inverter parameters only, not manufacturer certification.
+const r=n=>({designRevision:7,watts:730,kw:n*.73,structure:{cfg:{}},panels:Array.from({length:n},(_,i)=>({tier:0,points:[[1000000+i*2,2000000],[1000001+i*2,2000000],[1000001+i*2,2000002],[1000000+i*2,2000002]],points3:[[i*2,0,0],[i*2+1,0,0],[i*2+1,2,.5],[i*2,2,.5]]}))});
+const s={seriesMode:'exact',target:17,expectedStrings:8,parallel:1,inverters:1,mppts:12,watts:730,voc:50.37,vmp:42.32,imp:17.26,isc:18.27,betaVoc:-.22,betaVmp:-.3,cold:-20,hot:70,currentFactor:1.25,maxDc:1100,mpptMin:180,mpptMax:1000,maxImp:30,maxIsc:40,stringIsc:30,maxStringImp:20,maxMpptDeltaV:80,deltaReference:'virtual test only'};
+let p=electricalPlan(r(136),s);
+assert.deepEqual(p.strings.map(x=>x.series),Array(8).fill(17));
+assert.equal(p.summary.assigned,136);assert.equal(p.summary.assignedStrings,8);
+assert.equal(p.balance[0].stcVmpSpread,0);assert.equal(p.balance[0].status,'pass');
+assert.equal(p.balance[0].usedMppts,8);assert.equal(p.balance[0].totalMppts,12);
+assert.ok(Math.abs(p.summary.dcKw-99.28)<1e-6);
+let o=arrayOverlay(r(136),p);assert.equal(o.strings.length,8);assert.equal(Object.keys(o.panelColors).length,136);assert.deepEqual(o.strings[0].points[0],[1000000.5,2000001]);
+assert.equal(arrayOverlay({...r(136),designRevision:8},p),null);
+assert.equal(arrayOverlay(r(135),p),null);
+const dup=JSON.parse(JSON.stringify(p));dup.strings[1].panelIds[0]=dup.strings[0].panelIds[0];assert.equal(arrayOverlay(r(136),dup),null);
+p=electricalPlan(r(128),{...s,target:16});assert.deepEqual(p.strings.map(x=>x.series),Array(8).fill(16));assert.equal(p.summary.assigned,128);
+p=electricalPlan(r(136),{...s,target:16});assert.equal(p.summary.unassigned,8);assert.equal(p.status,'fail');assert.equal(arrayOverlay(r(136),p).unassigned.length,8);
+p=electricalPlan(r(136),{...s,maxDc:800});assert.equal(p.summary.assigned,0);assert.equal(p.status,'fail');
+p=electricalPlan(r(136),{...s,maxStringImp:15});assert.ok(p.checks.some(x=>x.id.includes('개별 입력 커넥터')&&x.status==='fail'));
+p=electricalPlan(r(136),{...s,expectedStrings:7});assert.equal(p.status,'fail');
+p=electricalPlan(r(136),{...s,deltaReference:''});assert.equal(p.balance[0].status,'unknown');
+p=electricalPlan(r(136),{...s,maxMpptDeltaV:''});assert.equal(p.balance[0].status,'unknown');
+p=electricalPlan(r(33),{...s,seriesMode:'auto',expectedStrings:'',maxMpptDeltaV:10});assert.equal(p.balance[0].stcVmpSpread>40,true);assert.equal(p.balance[0].status,'fail');
+assert.throws(()=>electricalSettings({...s,seriesMode:'wrong'}));
+console.log('PASS exact 16S/17S, mismatches, voltage/current, balance, world overlay, invalidation');

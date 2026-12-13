@@ -1,3 +1,4 @@
+import {arrayOverlay} from './array-overlay.mjs';
 import {detectObstacleCandidates} from './roof-obstacles.mjs';
 import {detectRoofCandidates} from './roof-detect.mjs';
 import {visibleBoundaryLayers} from './boundary-layers.mjs';
@@ -143,7 +144,8 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   let solarLayout={panels:[],buildings:[],mode:'off'},roofPicking=false,crosshairMode=false,outlinePicking=false,immediatePicking=false,lastOutlineTap=null;window.addEventListener('site-roof-picking',({detail})=>{roofPicking=typeof detail==='object'?detail.on:detail;crosshairMode=!!detail?.crosshair;outlinePicking=!!detail?.finishOnDoubleTap;immediatePicking=!!detail?.immediate;lastOutlineTap=null;clearTimeout(mapTapTimer);viewport.classList.toggle('map-point-picking',!!roofPicking);emitCursor();});
   function emitCursor(){if(features.length)window.dispatchEvent(new CustomEvent('site-map-cursor',{detail:projectedFromWorld(center)}));}
   window.addEventListener('site-map-manual-fit',()=>fitFeatures());window.addEventListener('site-map-center-request',emitCursor);window.addEventListener('site-map-center',({detail})=>{center=world(detail);draw();});window.addEventListener('site-map-nudge',({detail})=>{if(!features.length)return;const p=projectedFromWorld(center);center=world([p[0]+detail[0],p[1]+detail[1]]);draw();});
-  window.addEventListener('solar-layout',({detail})=>{solarLayout=detail;draw();});
+  let electricalOverlay=null;window.addEventListener('electrical-overlay',({detail})=>{electricalOverlay=detail;draw();});
+  window.addEventListener('solar-layout',({detail})=>{solarLayout=detail;electricalOverlay=null;draw();});
   function draw() {
     if (!panel.open || !features.length) return;
     const frame = ++version;
@@ -169,11 +171,12 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
       const [cx,cy] = project(point);
       return svgElement('circle',{cx,cy,r:2.8,fill:'#b92e35',stroke:'#fff','stroke-width':'.9'});
     });
-    const solar=[];
-    for(const [items,fill,stroke] of [[solarLayout.buildings,'#f2dfb9','#a16a22'],[solarLayout.panels,'#163d68','#a9c8e7']])for(const p of items){
+    const solar=[],array=arrayOverlay(solarLayout,electricalOverlay);
+    for(const [items,fill,stroke] of [[solarLayout.buildings,'#f2dfb9','#a16a22'],[solarLayout.panels,'#163d68','#a9c8e7']])for(const [index,p] of items.entries()){
       const corners=(p.points||[[p.x,p.y],[p.x+p.w,p.y],[p.x+p.w,p.y+p.h],[p.x,p.y+p.h]]).map(point=>project(world(point)));
-      solar.push(svgElement('path',{d:corners.map((p,i)=>(i?'L':'M')+p.join(',')).join(' ')+' Z',fill,stroke,'fill-opacity':solarLayout.opacity??.45,'stroke-width':'.7'}));
+      const color=items===solarLayout.panels?array?.panelColors[index]:null;solar.push(svgElement('path',{d:corners.map((p,i)=>(i?'L':'M')+p.join(',')).join(' ')+' Z',fill:color||fill,stroke:color?'#fff':stroke,'fill-opacity':color?'.7':solarLayout.opacity??.45,'stroke-width':'.7'}));
     }
+    if(array){for(const s of array.strings){const pts=s.points.map(p=>project(world(p)));solar.push(svgElement('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#fff','stroke-width':3,'pointer-events':'none'}),svgElement('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:s.color,'stroke-width':1.7,'stroke-dasharray':'4 2','pointer-events':'none'}));const [x,y]=pts[0],label=svgElement('text',{x,y:y-5,fill:'white',stroke:'#182a32','stroke-width':3,'paint-order':'stroke','font-size':11,'pointer-events':'none'});label.textContent=s.id+' / I'+s.inverter+' M'+s.mppt;solar.push(label);}for(const p of array.unassigned){const [cx,cy]=project(world(p));solar.push(svgElement('circle',{cx,cy,r:4,fill:'#d32f2f',stroke:'white','pointer-events':'none'}));}}
     for(const ring of [...visible.regions,...(visible.draft.length?[visible.draft]:[])]){
       const editing=ring===visible.draft||solarLayout.outlineEditing===true;
       const pts=ring.map(p=>project(world(p)));solar.push(svgElement('polyline',{points:[...pts,...(ring.length>2?[pts[0]]:[])].map(p=>p.join(',')).join(' '),fill:'none',stroke:editing?'#ff546b':'#ffffff','stroke-width':editing?2:1.5}));if(editing)for(const [cx,cy]of pts)solar.push(svgElement('circle',{cx,cy,r:4,fill:'#ff546b',stroke:'white'}));}
