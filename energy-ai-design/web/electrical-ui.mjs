@@ -1,3 +1,4 @@
+import {mountPreinspection} from './preinspection-ui.mjs';
 import {designSnapshot,designRevision} from './design-state.mjs';
 import {electricalDefaults,electricalSettings,electricalPlan,electricalSvg,electricalCsv,electricalCableCsv,publishElectricalResult} from './electrical-plan.mjs';
 import {detailEscape as esc} from './detail-dimensions.mjs';
@@ -38,4 +39,5 @@ el('electricalSvg').onclick=safe(()=>save('18_electrical_single_line.svg',electr
 el('electricalPdf').onclick=safe(async()=>{const p=current(),rev=p.designRevision,svg=electricalSvg(p),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));try{const image=new Image();await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('단선도 변환 실패'));image.src=url;});const canvas=document.createElement('canvas');canvas.width=1400;canvas.height=220+Math.max(1,p.mppts.length)*75;if(canvas.height>16000)throw Error('PDF는 MPPT 200개 이하로 분할 출력하세요. SVG를 사용하세요.');canvas.getContext('2d').drawImage(image,0,0);const pdf=await globalThis.PDFLib.PDFDocument.create();for(let y=0;y<canvas.height;y+=850){const crop=document.createElement('canvas');crop.width=1400;crop.height=Math.min(850,canvas.height-y);crop.getContext('2d').drawImage(canvas,0,y,1400,crop.height,0,0,1400,crop.height);const im=await pdf.embedPng(crop.toDataURL('image/png')),page=pdf.addPage([842,595]);page.drawImage(im,{x:20,y:575-im.height*802/1400,width:802,height:im.height*802/1400});}const bytes=await pdf.save();if(rev!==designRevision()||last!==p)throw Error('입력이 바뀌었습니다.');save('18_electrical_single_line.pdf',bytes,'application/pdf');}finally{URL.revokeObjectURL(url);}});
 el('electricalYield').onclick=safe(()=>{const p=current(),r=designSnapshot(),s=r.structure.cfg.solarStudySettings;if(!s?.model)throw Error('6번 기상·모델 설정을 먼저 저장하세요.');window.dispatchEvent(new CustomEvent('main-structure-edit',{detail:{electricalSettings:p.settings,solarStudySettings:{...s,model:{...s.model,inverterKw:p.summary.acKw}}}}));el('electricalStatus').textContent='6번 전체 AC 상한 저장됨 · 발전량과 결선 검사를 다시 실행하세요. 개별 MPPT 발전량 모델은 미연동입니다.';});
 window.addEventListener('solar-layout',refresh);refresh();
+mountPreinspection(box);
 }

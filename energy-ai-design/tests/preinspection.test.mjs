@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {makePrecheck,DESIGN_ROWS,FIELD_ROWS} from '../web/preinspection.mjs';
+const plan={designRevision:4,status:'preliminary-pass'};
+const items=Object.fromEntries(DESIGN_ROWS.map(([id])=>[id,{status:'reviewed',evidence:'virtual drawing ref'}]));
+const v={revision:4,plan,items,groundSystem:'TT',groundNote:'virtual source',reviewer:'virtual reviewer'};
+let p=makePrecheck(v);assert.equal(p.meetingReviewReady,true);assert.equal(p.officialInspection,'not-assessed');assert.ok(p.fieldRows.every(x=>x.status==='field-pending'));assert.equal(p.fieldRows.length,FIELD_ROWS.length);
+assert.equal(makePrecheck({...v,plan:null}).meetingReviewReady,false);
+assert.equal(makePrecheck({...v,plan:{...plan,status:'incomplete'}}).meetingReviewReady,false);
+assert.equal(makePrecheck({...v,plan:{...plan,designRevision:3}}).meetingReviewReady,false);
+assert.equal(makePrecheck({...v,reviewer:''}).meetingReviewReady,false);
+assert.equal(makePrecheck({...v,groundSystem:''}).meetingReviewReady,false);
+assert.equal(makePrecheck({...v,groundNote:''}).meetingReviewReady,false);
+assert.equal(makePrecheck({...v,items:{...items,temperature:{status:'reviewed'}}}).meetingReviewReady,false);
+assert.equal(makePrecheck({...v,items:{...items,array:{status:'not-applicable',evidence:'test'}}}).meetingReviewReady,false);
+assert.throws(()=>makePrecheck({...v,groundSystem:'TX'}));assert.throws(()=>makePrecheck({...v,revision:0}));console.log('PASS 14 preinspection assertions');
