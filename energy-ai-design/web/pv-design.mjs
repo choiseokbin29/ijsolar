@@ -149,7 +149,7 @@ function syncZone(){
  zone.structureSettings=structuredClone(structureConfig);zone.structureFields=Object.fromEntries(zoneFieldIds.map(id=>[id,get(id).value]));
 }
 function renderRoofSurface(result=null){const root=get('roofSurfaceDesign');if(!root)return;const roof=get('pvMode').value==='roof'?roofs[active]:null;root.hidden=!roof;
- root.dataset.roofIndex=String(active);
+ root.dataset.roofIndex=String(active);window.dispatchEvent(new Event('roof-part-sync'));
  root.dataset.faceIndex=String(roof?.activeFace||0);
  root.dataset.placed=String(!!(roof&&placementReady&&!manualSession&&!correctionSession));
  root.dataset.facePanels='0';
@@ -936,3 +936,22 @@ if(plantLinkNonce&&plantHost){
  if(document.readyState==='complete')tellHub('plant-ready');
  else window.addEventListener('load',()=>tellHub('plant-ready'),{once:true});
 }
+
+import {installRoofParts} from './roof-part-picker.mjs';
+installRoofParts(()=>{
+ const roof=get('pvMode').value==='roof'?roofs[active]:null;
+ const block=manualSession||correctionSession||drawing||ridgeDraft||pendingRidge||exclusionDrawing?'지도 편집 또는 용마루 지정을 먼저 완료하세요.':!roof?'건물형에서 건물선을 먼저 선택하세요.':'';
+ return {roof,index:active,block};
+},(kind,a,b,ridge)=>{
+ const old=roofs[active];
+ if(kind!=='gable'&&old.type!=='gable'&&Number(old.tiltA||0)===a)return '';
+ if(kind==='gable'&&old.type==='gable'&&old.tiltA===a&&old.tiltB===b&&(old.ridgeLine||Number(old.ridgeFraction??.5)===ridge/100))return '';
+ if(kind==='gable'&&!old.ridgeLine&&old.points.length!==4)return '네 점이 아닌 외곽은 지도에서 용마루를 먼저 지정하고 경사를 적용하세요.';
+ if(kind!=='gable'&&old.type==='gable'&&!confirm('현재 박공의 용마루와 B면이 사라집니다. 변경할까요?'))return '변경을 취소했습니다.';
+ sr('type').value=kind==='gable'?'gable':'flat';
+ sr('tilt').value=a;
+ if(kind==='gable'){sr('tilt-b').value=b;sr('ridge').value=ridge;if(old.type!=='gable')sr('face').value='0';}
+ sr('apply').click();
+ if(roofs[active]===old){const problem=sr('area').textContent;renderRoofSurface();return problem||'지붕 적용 조건을 확인하세요.';}
+ return '';
+});
