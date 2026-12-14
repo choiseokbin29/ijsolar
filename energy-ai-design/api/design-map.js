@@ -3,6 +3,17 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');if(req.method!=='POST')return res.status(405).json({error:'POST 요청만 지원합니다.'});
  try{
  const input=typeof req.body==='string'?JSON.parse(req.body):req.body;
+ // Preview uses the existing read-only production map gateway. Never forward credentials or write requests.
+ if(process.env.VERCEL_ENV==='preview'){
+  if(!input||!['address','data','buildings','tiles'].includes(input.service))return res.status(400).json({error:'지원하지 않는 조회입니다.'});
+  const fields={address:['address','crs','type'],data:['pnu','geomFilter'],buildings:['bounds'],tiles:['layer','z','tiles']}[input.service];
+  const payload={service:input.service};for(const field of fields)if(input[field]!==undefined)payload[field]=input[field];
+  const upstream=await fetch('https://energy-ai-design.vercel.app/api/design-map',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(22000)});
+  const data=await upstream.json();
+  if(!upstream.ok)return res.status(upstream.status).json({error:typeof data.error==='string'?data.error:'운영 지도 조회 오류'});
+  if(!data||!data.response)return res.status(502).json({error:'운영 지도 조회 응답 형식 오류'});
+  res.setHeader('X-Design-Map-Source','production-readonly-gateway');return res.status(200).json({response:data.response});
+ }
  const key=process.env.VWORLD_API_KEY||process.env.VWORLD_BUILDING_KEY;if(!key)throw Error('브이월드 서버 키가 설정되지 않았습니다.');
  const domain=process.env.VWORLD_DOMAIN||'https://energy-ai-land-survey.spry-hill-0665.chatgpt.site';
  async function call(path,params,building=false){const u=new URL('https://api.vworld.kr/req/'+path);u.search=new URLSearchParams({...params,key:building?(process.env.VWORLD_BUILDING_KEY||key):key,domain,format:'json'});const r=await fetch(u,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('브이월드 응답 오류 '+r.status);const d=await r.json();if(d.response?.status==='ERROR')throw Error(d.response.error?.text||d.response.error?.code||'브이월드 조회 실패');return d.response;}
