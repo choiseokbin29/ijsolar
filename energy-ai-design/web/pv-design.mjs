@@ -731,7 +731,8 @@ export async function preparePlantDesign(activePlant,design,revision){
 }
 const plantLinkParams=new URLSearchParams(location.search);
 const plantLinkNonce=plantLinkParams.get('plantSession');
-const plantHubOrigin='https://taehaengseo.vercel.app';
+// Integration preview: trust only the dedicated Taehaengseo preview, never arbitrary origins.
+const plantHubOrigin='https://taehaengseo-git-dev-work-package-r-4bfdfe-choiseokbins-projects.vercel.app';
 const plantHost=window.parent!==window?window.parent:window.opener;
 if(plantLinkNonce&&plantHost){
  const hub=plantHost;
