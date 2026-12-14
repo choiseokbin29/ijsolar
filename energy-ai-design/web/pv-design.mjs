@@ -1,3 +1,4 @@
+import {ridgeCandidate,chooseOutline} from './roof-analysis.mjs';
 import {productTemplate as ksTemplate,productPatch as ksPatch} from './product-library.mjs';
 import {confirmedRoofHoles,ridgeExclusion} from './roof-obstacles.mjs';
 import {buildingLookupDiagnostics} from './building-parcel.mjs';
@@ -262,7 +263,7 @@ sr('apply').onclick=()=>{const roof=roofs[active],n=Number(sr('tilt').value);if(
 const apiDimensions=document.createElement('p');apiDimensions.id='apiDimensions';apiDimensions.setAttribute('role','status');apiDimensions.style.cssText='font-size:14px;font-weight:650;margin:6px 0';apiDimensions.textContent='API 건물선을 임시 설계에 사용하고 위성사진에서 보정할 수 있습니다.';apiResults.prepend(apiDimensions);
 get('pvMode').querySelector('option[value="roof"]').textContent='건물형 · API 임시선 / 사진 보정';
 function renderApiBuildingList(){get('buildingList').replaceChildren();apiFeatures.forEach((feature,i)=>{const b=document.createElement('button');b.type='button';b.textContent='건물 '+(i+1)+' · '+([feature.properties?.rd_nm,feature.properties?.buld_no].filter(Boolean).join(' ')||'API 외곽')+(feature.lookupMatch==='spatial-unverified'?' · 주소 미확인':'');b.title='건물 관리번호: '+(feature.properties?.bd_mgt_sn||'미제공')+' · '+(feature.lookupMatch==='spatial-unverified'?'필지와 겹치나 주소 불일치':'주소 일치');b.onclick=()=>selectApiRoof(i);get('buildingList').append(b)});}
-function selectApiRoof(i){if(correctionSession||manualSession||!apiFeatures[i])return;try{const feature=apiFeatures[i],id=buildingCorrectionKey(feature),existing=roofs.findIndex(r=>r.apiKey===id);if(existing>=0)active=existing;else{const roof=loadRoofCorrection(localStorage,id,apiBuildingRoof(feature,0));roof.lookupMatch=feature.lookupMatch||'exact';roof.holes=(feature.geometry.coordinates.slice(1)||[]).map(r=>distance(r[0],r.at(-1))<.01?r.slice(0,-1):r);roof.tiltA=0;roof.tiltB=0;roof.structureSettings={...structureConfig,roofTilt:0,exclusions:[],tierOverrides:{}};roofs.push(roof);active=roofs.length-1;}placementReady=false;angleReady=false;save();editor();redraw();get('buildingStatus').textContent='API 건물 '+(i+1)+(feature.lookupMatch==='spatial-unverified'?' · 주소 미확인 후보':'')+' 임시 설계선 적용 · 위성사진과 대조하고 필요하면 건물 보정을 하세요.';}catch(e){notice(e.message);}}
+function selectApiRoof(i){if(correctionSession||manualSession||!apiFeatures[i])return;try{const feature=apiFeatures[i],id=buildingCorrectionKey(feature),existing=roofs.findIndex(r=>r.apiKey===id);if(existing>=0)active=existing;else{const roof=loadRoofCorrection(localStorage,id,apiBuildingRoof(feature,0));roof.lookupMatch=feature.lookupMatch||'exact';roof.holes=(feature.geometry.coordinates.slice(1)||[]).map(r=>distance(r[0],r.at(-1))<.01?r.slice(0,-1):r);roof.tiltA=0;roof.tiltB=0;roof.structureSettings={...structureConfig,roofTilt:0,exclusions:[],tierOverrides:{}};roofs.push(roof);active=roofs.length-1;}placementReady=false;angleReady=false;save();editor();redraw();get('buildingStatus').textContent='API 건물 '+(i+1)+(feature.lookupMatch==='spatial-unverified'?' · 주소 미확인 후보':'')+' 임시 설계선 적용 · 위성사진과 대조하고 필요하면 건물 보정을 하세요.';queueMicrotask(()=>startRoofAnalysis(false));}catch(e){notice(e.message);}}
 window.addEventListener('site-building-select',({detail})=>selectApiRoof(detail));
 
 // Keep the entire placement task next to the live aerial image.
@@ -956,3 +957,55 @@ installRoofParts(()=>{
  if(roofs[active]===old){const problem=sr('area').textContent;renderRoofSurface();return problem||'지붕 적용 조건을 확인하세요.';}
  return '';
 });
+
+
+/* Building analysis is tied to the selected footprint, not the whole parcel. */
+const roofAnalysisBox=document.createElement('section');roofAnalysisBox.id='roofAnalysisWorkshop';
+roofAnalysisBox.innerHTML='<h3>건물선 자동 분석 · 지붕 형태 선택</h3><p>브이월드 원본 보존 · 항공사진 외곽 후보 비교 · 박공 용마루 검토 후 구조물 계산</p><button type="button" data-ra="run">건물선·위성사진 자동 대조</button><button type="button" data-ra="vision">영상 AI로 지붕 유형 분석</button><label><input type="checkbox" data-ra="consent"> 영상의 외부 AI 처리 이용권을 확인했고 전송에 동의합니다.</label><p data-ra="status" role="status">주소 일치 건물을 선택하세요.</p><label>외곽선 <select data-ra="outline"><option value="0">API 원본 유지</option></select></label><label>지붕 유형 <select data-ra="type"><option value="">확인 필요</option><option value="gable">박공형</option><option value="slab">슬래브형</option><option value="mono">편경사형</option></select></label><label>기존 지붕 A 경사 ° <input data-ra="tilt" type="number" min="-45" max="45" step=".1" placeholder="확인 후 입력"></label><label>박공 B면 경사 ° <input data-ra="tiltb" type="number" min=".1" max="45" step=".1" placeholder="확인 후 입력"></label><p data-ra="ridge"></p><button type="button" data-ra="apply" disabled>검토한 외곽·지붕 유형 적용 → 구조물 재계산</button><p>용마루 중앙 추정은 실제 검출이 아닙니다. 경사각은 영상만으로 확정하지 않습니다. 지붕·부재의 구조 안전성은 별도 검토합니다.</p>';
+roofSurfaceDesign.before(roofAnalysisBox);
+const ra=k=>roofAnalysisBox.querySelector('[data-ra="'+k+'"]');
+let raRevision=0,raPending=null,raResult=null;
+function raSelected(){return get('pvMode').value==='roof'?roofs[active]:null;}
+function raKey(r){return r?JSON.stringify([r.apiKey,r.points,active]):'';}
+function raClear(){raRevision++;raPending=null;raResult=null;ra('run').disabled=false;ra('vision').disabled=false;ra('apply').disabled=true;ra('outline').replaceChildren(new Option('API 원본 유지','0'));ra('type').value='';ra('tilt').value='';ra('tiltb').value='';ra('ridge').textContent='';}
+function startRoofAnalysis(vision=false){
+ const r=raSelected();if(!r||manualSession||correctionSession||drawing||ridgeDraft||pendingRidge||exclusionDrawing){ra('status').textContent='건물 선택·보정 작업을 완료하세요.';return;}
+ if(vision&&!ra('consent').checked){ra('status').textContent='영상 이용권과 외부 처리 동의를 확인하세요.';return;}
+ raClear();const revision=raRevision;raPending={revision,key:raKey(r),roof:structuredClone(r)};ra('run').disabled=ra('vision').disabled=true;ra('status').textContent=vision?'항공영상 및 AI 분석 중…':'선택 건물의 항공영상과 원본 좌표를 대조 중…';send('site-roof-analysis',{revision,points:r.points,vision});
+}
+ra('run').onclick=()=>startRoofAnalysis(false);ra('vision').onclick=()=>startRoofAnalysis(true);
+function raRidge(){
+ if(!raResult)return null;const points=chooseOutline(raResult.roof.points,raResult.proposals,Number(ra('outline').value));const vision=raResult.vision;
+ if(vision?.type==='gable'&&vision.ridge?.length===2&&Number(ra('outline').value)===vision.candidateIndex){try{const {ridge}=splitRoofOutline(points,vision.ridge);return {line:ridge,lengthM:distance(ridge[0],ridge[1]),method:'vision-candidate',azimuth:ridgeCandidate(points).azimuth};}catch{}}
+ return ridgeCandidate(points);
+}
+function raPreview(){try{const r=raRidge();ra('ridge').textContent=ra('type').value==='gable'?'용마루 '+(r.method==='vision-candidate'?'영상 AI 후보':'중앙 기하 추정 · 실제 영상 검출 아님')+' · '+f(r.lengthM)+'m · 적용 전 확인':'';ra('apply').disabled=!raResult||!ra('type').value;}catch(e){ra('ridge').textContent=e.message;ra('apply').disabled=true;}}
+window.addEventListener('site-roof-analysis-result',({detail})=>{
+ if(!raPending||detail.revision!==raPending.revision||raPending.key!==raKey(raSelected()))return;
+ const pending=raPending;raPending=null;ra('run').disabled=ra('vision').disabled=false;
+ if(detail.error){ra('status').textContent=detail.error;return;}
+ raResult={...detail,roof:pending.roof,key:pending.key,proposals:detail.proposals||[]};
+ for(const [i,c] of raResult.proposals.entries()){const m=c.buildingMatch,opt=new Option('영상 후보 '+(i+1)+' · 원본 포함 '+Math.round((m?.coverage||0)*100)+'% / 후보 포함 '+Math.round((m?.precision||0)*100)+'%',String(i+1));try{chooseOutline(pending.roof.points,raResult.proposals,i+1);}catch{opt.disabled=true;opt.textContent+=' · 직접 보정 필요';}ra('outline').add(opt);}
+ const vision=detail.vision;if(vision){const opt=[...ra('outline').options].find(x=>x.value===String(vision.candidateIndex)&&!x.disabled);if(opt)ra('outline').value=opt.value;ra('type').value=vision.type==='unknown'?'':vision.type;}
+ ra('status').textContent=(vision?'영상 AI 추천: '+vision.type+' · '+vision.reason:detail.visionError?'영상 AI 미완료: '+detail.visionError:'기존 영상 외곽 분석 완료 · 지붕 유형은 확인 필요')+' · 후보 '+raResult.proposals.length+'개 · 사진과 대조 후 적용하세요.';
+ raPreview();
+});
+for(const k of ['outline','type'])ra(k).addEventListener('change',raPreview);
+ra('apply').onclick=()=>{
+ try{
+  if(!raResult||raResult.key!==raKey(raSelected())||manualSession||correctionSession||drawing||ridgeDraft||pendingRidge||exclusionDrawing)throw Error('선택 건물 변경 · 다시 분석하세요.');
+  const type=ra('type').value;if(!type)throw Error('지붕 유형을 확인하세요.');
+  const a=type==='slab'?0:Number(ra('tilt').value),b=type==='gable'?Number(ra('tiltb').value):a;
+  if(type!=='slab'&&(ra('tilt').value===''||!Number.isFinite(a)||Math.abs(a)>45||a===0)||type==='gable'&&(ra('tiltb').value===''||a<=0||b<=0||b>45))throw Error('확인한 기존 지붕 경사를 입력하세요.');
+  const before=currentProject(),p=structuredClone(before),old=p.roofs[p.active],points=chooseOutline(raResult.roof.points,raResult.proposals,Number(ra('outline').value));
+  const ridge=type==='gable'?raRidge():null,baseAz=ridgeCandidate(points).azimuth,az=Number.isFinite(p.structureConfig.panelAzimuth)?p.structureConfig.panelAzimuth:baseAz;
+  const roof=correctedRoof(old,points);Object.assign(roof,{type:type==='gable'?'gable':'flat',tiltA:a,tiltB:b,ridge:ridge?.line||[],ridgeLine:ridge?.line,activeFace:0,analysis:{source:raResult.vision?'vision-assisted':'local-image-analysis',vision:raResult.vision||null,outlineIndex:Number(ra('outline').value),ridgeMethod:ridge?.method||null,confirmedAs:'design-assumption',at:new Date().toISOString()}});
+  roofAssembly(roof);
+  const cfg={...p.structureConfig,enabled:true,layoutAlgorithm:'shadow-pack-v3',roofTilt:a,panelAzimuth:az,reverse:false,reserveShadow:true,autoTiers:true,tierOverrides:{}};roof.structureSettings=cfg;roof.faceSettings=type==='gable'?{0:{...cfg,roofTilt:a},1:{...cfg,roofTilt:b}}:{};
+  p.roofs[p.active]=roof;p.structureConfig=cfg;p.fields={...p.fields,mixedZones:type==='gable'};p.placementReady=true;p.angleReady=true;p.integrity=null;
+  if(!confirm('원본 건물선은 보존합니다. 확인한 지붕 유형과 경사를 설계 가정으로 적용하여 재계산할까요?'))return;
+  restoreProject(p);save();raClear();ra('status').textContent='지붕 유형 적용 · '+(layout?.panels?.length||0)+'장 / '+f(layout?.kw||0)+'kW · 구조물 3종 비교 및 부재 치수 검토';
+ }catch(e){ra('status').textContent='적용 보류 · '+e.message;}
+};
+window.addEventListener('parcel-plan-clear',()=>{raClear();ra('status').textContent='주소 일치 건물을 선택하세요.';});
+window.addEventListener('parcel-plan',()=>{raClear();ra('status').textContent='주소 일치 건물을 선택하세요.';});

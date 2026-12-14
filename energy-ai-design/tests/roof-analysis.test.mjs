@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {ridgeCandidate,chooseOutline,validateVision} from '../web/roof-analysis.mjs';
+const p=[[0,0],[20,0],[20,12],[0,12]],r=ridgeCandidate(p);
+assert.equal(r.lengthM,20);assert.equal(r.azimuth,180);assert.equal(r.line[0][1],6);
+const six=[[0,0],[20,0],[20,12],[10,12],[2,12],[0,10]];assert.ok(ridgeCandidate(six).lengthM>0);
+assert.deepEqual(chooseOutline(p,[],0),p);
+assert.throws(()=>chooseOutline(p,[{points:p,buildingMatch:{coverage:.5,precision:1,areaRatio:.5,partial:true}}],1));
+assert.deepEqual(chooseOutline(p,[{points:p,buildingMatch:{coverage:1,precision:1,areaRatio:1,partial:false}}],1),p);
+assert.equal(validateVision({type:'unknown',candidateIndex:0,ridge:[],reason:'미확인'},0).type,'unknown');
+assert.throws(()=>validateVision({type:'gable',candidateIndex:1,ridge:[],reason:'x'},0));
+assert.throws(()=>validateVision({type:'gable',candidateIndex:0,ridge:[[0,0],[2,2]],reason:'x'},0));
+console.log('roof-analysis: 10 assertions');

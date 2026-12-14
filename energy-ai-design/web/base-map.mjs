@@ -293,13 +293,13 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
     });
   }
 
-  async function reportMaps({detect=false,proposal=false,obstacles=null}={}) {
+  async function reportMaps({detect=false,proposal=false,obstacles=null,roofPoints=null,vision=false}={}) {
     if (!features.length) return null;
     // Report framing is independent of the phone viewport and live GPS pan.
     const width = detect?2000:1000, height = detect?1520:760;
     let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
     const roofProposal=proposal&&solarLayout.mode==='roof';
-    const selectedRoof=detect&&!obstacles&&solarLayout.correction?.points?.length?solarLayout.correction.points:null;
+    const selectedRoof=detect&&!obstacles?(roofPoints?.length?roofPoints:solarLayout.correction?.points?.length?solarLayout.correction.points:null):null;
     if(detect&&!obstacles&&!selectedRoof)throw Error('분석할 건물을 먼저 선택하세요. 필지 경계를 처마선으로 사용하지 않습니다.');
     const frame=selectedRoof?[selectedRoof.map(world)]:obstacles?[obstacles.map(world)]:roofProposal&&solarLayout.regions?.length?solarLayout.regions.map(r=>r.map(world)):features.flatMap(f=>f.polygons.flat());
     for (const ring of frame) for (const [x,y] of ring) {
@@ -355,7 +355,18 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
       for(const feature of (obstacles?[{polygons:[[obstacles.map(world)]]}]:selectedRoof?[{polygons:[[selectedRoof.map(world)]]}]:features))for(const polygon of feature.polygons){mc.beginPath();for(const ring of polygon){ring.forEach(([x,y],i)=>{const px=x*size-left,py=y*size-top;i?mc.lineTo(px,py):mc.moveTo(px,py)});mc.closePath()}mc.fill('evenodd');if(selectedRoof&&!obstacles){const near=projectedFromWorld([(left+1)/size,top/size]),origin=projectedFromWorld([left/size,top/size]),mpp=Math.hypot(near[0]-origin[0],near[1]-origin[1]);mc.strokeStyle='white';mc.lineJoin='round';mc.lineWidth=6/mpp;mc.stroke();}}
       const md=mc.getImageData(0,0,width,height).data,mask=new Uint8Array(width*height);for(let i=0;i<mask.length;i++)mask[i]=md[i*4+3]?1:0;
       const pixels=sc.getImageData(0,0,width,height);const p0=projectedFromWorld([left/size,top/size]),p1=projectedFromWorld([(left+1)/size,top/size]),metresPerPixel=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);let detected;if(typeof Worker==='undefined')detected=obstacles?detectObstacleCandidates(pixels,{mask,metresPerPixel}):detectRoofCandidates(pixels,{mask,minArea:100,targetRing});else detected=await new Promise((resolve,reject)=>{const worker=new Worker('/roof-detect-worker.mjs',{type:'module'}),timer=setTimeout(()=>{worker.terminate();reject(Error('사진 분석 시간이 초과됐습니다. 다시 시도하세요.'))},45000);worker.onmessage=({data})=>{clearTimeout(timer);worker.terminate();data.error?reject(Error(data.error)):resolve(data.proposals)};worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(Error('사진 분석을 시작하지 못했습니다. 새로고침 후 다시 시도하세요.'))};worker.postMessage({image:{data:pixels.data,width,height},mask,obstacles:!!obstacles,metresPerPixel,targetRing},[pixels.data.buffer,mask.buffer])});const proposals=detected.map(candidate=>({...candidate,points:candidate.points.map(([x,y])=>projectedFromWorld([(left+x)/size,(top+y)/size]))}));
-      return {proposals,source:obstacles?'선택 지붕 항공영상 대비 분석':'항공영상 색상·외곽 분석',zoom:z,metresPerPixel};
+      const result={proposals,source:obstacles?'선택 지붕 항공영상 대비 분석':'항공영상 색상·외곽 분석',zoom:z,metresPerPixel};
+      if(vision&&targetRing){
+       try{
+        const thumb=document.createElement('canvas');thumb.width=1200;thumb.height=Math.round(height*1200/width);thumb.getContext('2d').drawImage(sample,0,0,thumb.width,thumb.height);
+        const norm=ring=>ring.map(([x,y])=>[x/width,y/height]);const candidates=detected.slice(0,6);
+        const response=await fetch('/api/roof-vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,image:thumb.toDataURL('image/jpeg',.75),reference:norm(targetRing),candidates:candidates.map(c=>norm(c.points))}),signal:AbortSignal.timeout(30000)});
+        const body=await response.json();if(!response.ok)throw Error(body.error||'영상 AI 연결 실패');
+        const {validateVision}=await import('./roof-analysis.mjs');const r=validateVision(body.result,candidates.length);
+        result.vision={...r,ridge:r.ridge.map(([x,y])=>projectedFromWorld([(left+x*width)/size,(top+y*height)/size]))};
+       }catch(e){result.visionError=e.message||'영상 AI 연결 실패';}
+      }
+      return result;
     }
     function snapshot() {
       ctx.save();
@@ -757,6 +768,7 @@ export function attachBaseMap({panel,viewport,layerSelect,outlines,workLayers,st
   window.addEventListener('parcel-plan-clear',()=>{preparedRoofPhoto=null;photoRevision++});
   window.addEventListener('site-photo-edit',async({detail})=>{const revision=++photoRevision;preparedRoofPhoto=null;try{const points=solarLayout.correction?.points,referenceKey=JSON.stringify(points);if(points?.length){const ring=points.map(world),xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]),w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);center=[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2];zoom=clampZoom(Math.log2(Math.min(Math.max(100,viewport.clientWidth-80)/(256*Math.max(w,1e-8)),Math.max(100,viewport.clientHeight-80)/(256*Math.max(h,1e-8)))));draw();}else fitFeatures();changeZoom(1);const result=await reportMaps({detect:true});if(revision!==photoRevision)return;if(referenceKey!==JSON.stringify(solarLayout.correction?.points))throw Error('분석 중 선택 건물이 바뀌었습니다. 선택 건물의 확대 사진을 다시 준비하세요.');preparedRoofPhoto={...result,referenceKey};window.dispatchEvent(new CustomEvent('site-photo-ready',{detail:{revision:detail.revision,ok:true,width:2000,height:1520}}))}catch(error){if(revision!==photoRevision)return;window.dispatchEvent(new CustomEvent('site-photo-ready',{detail:{revision:detail.revision,error:error.message||'확대 사진 합성 실패'}}))}});
   window.addEventListener('site-roof-detect',({detail})=>{window.dispatchEvent(new CustomEvent('site-roof-proposals',{detail:{...(preparedRoofPhoto?.referenceKey===JSON.stringify(solarLayout.correction?.points)?preparedRoofPhoto:{error:'선택 건물의 확대 사진을 다시 준비하세요.'}),revision:detail.revision}}))});
+  window.addEventListener('site-roof-analysis',async({detail})=>{try{const result=await reportMaps({detect:true,roofPoints:detail.points,vision:!!detail.vision});window.dispatchEvent(new CustomEvent('site-roof-analysis-result',{detail:{...result,revision:detail.revision}}));}catch(e){window.dispatchEvent(new CustomEvent('site-roof-analysis-result',{detail:{error:e.message,revision:detail.revision}}));}});
   window.addEventListener('site-obstacle-detect',async({detail})=>{try{const result=await reportMaps({detect:true,obstacles:detail.points});window.dispatchEvent(new CustomEvent('site-obstacle-result',{detail:{...result,revision:detail.revision}}))}catch(e){window.dispatchEvent(new CustomEvent('site-obstacle-result',{detail:{error:e.message,revision:detail.revision}}))}});
   return {update,reportMaps};
 }

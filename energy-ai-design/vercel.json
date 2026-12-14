@@ -15,6 +15,9 @@
     },
     "api/solar-weather.js": {
       "maxDuration": 30
+    },
+    "api/roof-vision.js": {
+      "maxDuration": 30
     }
   },
   "headers": [
